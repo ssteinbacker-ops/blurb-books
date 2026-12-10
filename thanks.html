@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>You're on the list — Blurb Bookclub</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --body:"Nunito","Segoe UI",system-ui,sans-serif;
+    --hand:"Caveat","Bradley Hand",cursive;
+    --ink:#455CAA; --ink-deep:#32408A; --muted:#5F6B97;
+    --paper:#FFFFFF; --hi:#FFE45C; --dot:rgba(69,92,170,.09);
+  }
+  *{box-sizing:border-box}
+  body{margin:0; min-height:100svh; background:var(--paper); color:var(--ink);
+    font-family:var(--body); font-size:17px; line-height:1.6;
+    background-image:radial-gradient(var(--dot) 1.5px,transparent 1.6px);
+    background-size:22px 22px; display:grid; place-items:center; padding:44px 18px; text-align:center}
+  img{width:min(150px,38vw); height:auto}
+  .badge{display:inline-block; font-family:var(--hand); font-size:1.4rem; color:var(--ink-deep);
+    background:var(--hi); padding:3px 16px 5px; border-radius:999px; transform:rotate(-1deg); margin:18px 0 10px}
+  p{max-width:26rem; margin:0 auto 10px; color:var(--muted)}
+  a{color:var(--ink-deep); font-weight:800}
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){--paper:#171A28;--ink:#AEBCF0;--ink-deep:#DCE4FF;--muted:#9AA6D0;--dot:rgba(174,188,240,.10)}
+    :root:not([data-theme="light"]) .badge{color:#2A3160}
+    :root:not([data-theme="light"]) img{background:#fff;border-radius:50%}
+  }
+</style>
+</head>
+<body>
+  <main>
+    <img src="/logo.png" alt="Blurb Bookclub">
+    <div><span class="badge">you're on the list</span></div>
+    <p>Thanks — we'll email you the day Blurb opens, and not before.</p>
+    <p><a href="/">Back</a></p>
+  </main>
+</body>
+</html>

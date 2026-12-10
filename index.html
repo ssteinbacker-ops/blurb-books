@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blurb Bookclub — coming soon</title>
+<meta name="description" content="Blurb is a book club for people who like reading all kinds of books, recommending the ones that left an impression, and writing down what they thought. Opening soon.">
+<meta property="og:title" content="Blurb Bookclub">
+<meta property="og:description" content="A book club for people who like reading all kinds of books. Opening soon.">
+<meta property="og:image" content="/logo.png">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --body:"Nunito","Segoe UI",system-ui,-apple-system,sans-serif;
+    --hand:"Caveat","Bradley Hand","Comic Sans MS",cursive;
+    --ink:#455CAA; --ink-deep:#32408A; --muted:#5F6B97;
+    --paper:#FFFFFF; --soft:#E7ECFB; --hi:#FFE45C;
+    --dot:rgba(69,92,170,.09);
+    --gut:max(18px,env(safe-area-inset-left,0px));
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100svh; background:var(--paper); color:var(--ink);
+    font-family:var(--body); font-size:17px; line-height:1.6;
+    background-image:radial-gradient(var(--dot) 1.5px, transparent 1.6px);
+    background-size:22px 22px;
+    display:grid; place-items:center; padding:44px var(--gut);
+  }
+  .wrap{width:100%; max-width:34rem; text-align:center}
+  h1{margin:0 0 20px}
+  h1 img{width:min(190px,46vw); height:auto; display:block; margin:0 auto}
+  .badge{
+    display:inline-block; font-family:var(--hand); font-size:1.3rem;
+    color:var(--ink-deep); background:var(--hi); padding:3px 14px 5px;
+    border-radius:999px; transform:rotate(-1.3deg); margin-bottom:24px;
+  }
+  p{margin:0 auto 14px; max-width:28rem; color:var(--muted)}
+  .lede{font-size:1.08rem; color:var(--ink)}
+  .mark{background:var(--hi); padding:0 .25em; border-radius:6px; color:var(--ink-deep)}
+  .card{
+    background:var(--soft); border:2px solid var(--ink); border-radius:18px;
+    padding:20px 18px 18px; margin-top:26px; transform:rotate(.5deg);
+    box-shadow:6px 6px 0 rgba(69,92,170,.18); text-align:left;
+  }
+  .card h2{font-size:1.05rem; margin:0 0 4px; color:var(--ink-deep)}
+  .card .small{font-size:.9rem; margin:0 0 14px; color:var(--muted)}
+  form{display:flex; gap:10px; flex-wrap:wrap}
+  input[type=email]{
+    flex:1 1 13rem; min-width:0; font:inherit; font-size:1rem;
+    padding:11px 13px; border:2px solid var(--ink); border-radius:12px;
+    background:var(--paper); color:var(--ink-deep);
+  }
+  input[type=email]::placeholder{color:#9AA6D0}
+  input[type=email]:focus-visible{outline:3px solid var(--hi); outline-offset:1px}
+  button{
+    font:inherit; font-weight:800; font-size:1rem; cursor:pointer;
+    padding:11px 20px; border:2px solid var(--ink); border-radius:12px;
+    background:var(--hi); color:var(--ink-deep);
+    box-shadow:3px 3px 0 var(--ink); transition:transform .08s ease;
+  }
+  button:hover{transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--ink)}
+  button:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .privacy{font-size:.8rem; margin:12px 0 0; color:var(--muted)}
+  .hp{position:absolute; left:-9999px}
+  .foot{margin-top:28px; font-size:.95rem; color:var(--muted)}
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --paper:#171A28; --soft:#242942; --ink:#AEBCF0; --ink-deep:#DCE4FF;
+      --muted:#9AA6D0; --dot:rgba(174,188,240,.10);
+    }
+    :root:not([data-theme="light"]) .badge,
+    :root:not([data-theme="light"]) .mark,
+    :root:not([data-theme="light"]) button{color:#2A3160}
+    :root:not([data-theme="light"]) h1 img{
+      background:#fff; border-radius:50%;
+    }
+    :root:not([data-theme="light"]) .card{box-shadow:6px 6px 0 rgba(0,0,0,.35)}
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <h1><img src="/logo.png" alt="Blurb Bookclub" width="190" height="190"></h1>
+    <span class="badge">opening soon</span>
+    <p class="lede">
+      We like reading all kinds of books, recommending the ones that
+      <span class="mark">left an impression</span>, and writing down what we thought.
+    </p>
+    <p>The shelves are being built. Leave your email and we'll tell you the day it opens.</p>
+
+    <div class="card">
+      <h2>Tell me when Blurb opens</h2>
+      <p class="small">One email, when the doors open. Nothing else.</p>
+
+      <form name="notify" method="POST" action="/thanks.html"
+            data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="notify">
+        <p class="hp">
+          <label>Leave this empty if you are human: <input name="bot-field"></label>
+        </p>
+        <label class="hp" for="email">Your email address</label>
+        <input id="email" type="email" name="email" required
+               autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Notify me</button>
+      </form>
+
+      <p class="privacy">
+        We keep your address only to send that one email, and you can ask us to
+        delete it any time.
+      </p>
+    </div>
+
+    <p class="foot">Blurb Bookclub</p>
+  </main>
+</body>
+</html>
