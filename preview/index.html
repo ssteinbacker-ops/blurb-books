@@ -484,6 +484,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
       <div id="shelfguest" class="stack" hidden>
         <p id="guesttext"></p>
+        <div><a class="btn" href="#join">Join or sign in</a></div>
       </div>
 
       <div id="acctcta" class="stack" hidden>
@@ -510,6 +511,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           </div>
           <button class="btn ghost" id="rename" type="button"
             style="padding:10px 24px;font-size:.82rem">change name</button>
+          <button class="btn ghost" id="signout" type="button"
+            style="padding:10px 24px;font-size:.82rem">sign out</button>
         </div>
 
         <form id="revform" class="stack" novalidate>
@@ -579,6 +582,10 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
             <input id="jemail" class="field" name="email" type="email" maxlength="120" autocomplete="email">
           </div>
           <div class="stack" style="gap:6px">
+            <label for="jpass" class="flabel">Password <span class="muted">(at least six characters)</span></label>
+            <input id="jpass" class="field" name="password" type="password" maxlength="72" autocomplete="new-password">
+          </div>
+          <div class="stack" style="gap:6px">
             <label for="jbook" class="flabel">A book you’d recommend <span class="muted">(optional)</span></label>
             <input id="jbook" class="field" name="book" maxlength="120" autocomplete="off">
           </div>
@@ -598,6 +605,23 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           <li>Be nice about the book, be nicer about each other.</li>
         </ul>
         <p class="hand">that's it. that's the constitution.</p>
+      </div>
+
+      <div class="card minw stack">
+        <h2 class="h2" style="font-size:1.5rem">Already a member?</h2>
+        <p class="muted">Sign in and your shelf comes back exactly as you left it, on any device.</p>
+        <form id="signform" class="stack" novalidate>
+          <div class="stack" style="gap:6px">
+            <label for="semail" class="flabel">Email address</label>
+            <input id="semail" class="field" type="email" maxlength="120" autocomplete="email">
+          </div>
+          <div class="stack" style="gap:6px">
+            <label for="spass" class="flabel">Password</label>
+            <input id="spass" class="field" type="password" maxlength="72" autocomplete="current-password">
+          </div>
+          <div><button class="btn" id="signbtn" type="submit">Sign in</button></div>
+          <p class="note" id="signmsg" role="status"></p>
+        </form>
       </div>
     </section>
   </div>
@@ -622,6 +646,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   </div>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.js"></script>
 <script>
 (function(){
   "use strict";
@@ -716,7 +742,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   function paintShelf(){
     if(!ready){ showOnly(loadEl); return; }
     if(!db || !uid){
-      guestText.textContent="Shelves run on your Claude sign-in, so there is nothing to register and no password to think up. Open this page signed in and your shelf appears right here.";
+      guestText.textContent="Your shelf lives behind a sign-in, so it follows you between your laptop and your phone. Join the club or sign in and it appears right here.";
       showOnly(guestEl); return;
     }
     if(canWrite===false){
@@ -732,7 +758,10 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     } else if(editingName){
       showOnly(acctForm);          /* "change name" from the composer */
     } else {
-      showOnly(acctCta);           /* no shelf yet: send them to Join */
+      /* signed in, but no shelf row yet: let them open one right here */
+      acctText.textContent="One last thing \u2014 the name that goes on your reviews. It doesn\u2019t have to be the one on your passport.";
+      acctBtn.textContent="Open my shelf";
+      showOnly(acctForm);
     }
   }
 
@@ -811,10 +840,10 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         : "";
     };
 
-    if(user && ids.length){
+    if(user && ids.length && typeof user.profiles === "function"){
       user.profiles(ids).then(paint, function(){ paint(null); });
     } else {
-      paint(null);
+      paint(null);     /* the shelf name carries the byline */
     }
   }
 
@@ -822,12 +851,33 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   function myDoc(){ return db.doc("reviews/" + uid); }
 
   function failMsg(err){
-    var c = err && err.code;
-    if(c==="invalid_argument") return "This account can read the shelves but not write to them.";
-    if(c==="quota_exceeded")   return "The shelf is full. Take something down to make room.";
-    if(c==="resource_exhausted") return "Easy — that's a lot of saving at once. Give it a second.";
-    if(c==="revoked") return "Your access to this page changed. Reload and sign in again.";
-    return "That didn't save. Try again in a moment.";
+    var c = String((err && (err.code || err.status)) || "");
+    var m = String((err && err.message) || "").toLowerCase();
+    if(c==="signed_out") return "You\u2019re signed out. Sign in and try again.";
+    if(c==="42501" || m.indexOf("row-level security")>=0)
+      return "You can read every shelf, but you can only write to your own.";
+    if(c==="23514" || m.indexOf("check constraint")>=0)
+      return "The shelf is full. Take something down to make room.";
+    if(c==="429" || m.indexOf("too many")>=0)
+      return "Easy \u2014 that\u2019s a lot of saving at once. Give it a second.";
+    if(m.indexOf("failed to fetch")>=0 || m.indexOf("network")>=0)
+      return "No connection to the club\u2019s database. Check your network and try again.";
+    return "That didn\u2019t save. Try again in a moment.";
+  }
+
+  function authMsg(err){
+    var m = String((err && err.message) || "").toLowerCase();
+    if(m.indexOf("invalid login")>=0 || m.indexOf("invalid credentials")>=0)
+      return "That email address and password don\u2019t match.";
+    if(m.indexOf("already registered")>=0 || m.indexOf("already been registered")>=0)
+      return "There is already an account with that address \u2014 sign in instead.";
+    if(m.indexOf("password")>=0 && m.indexOf("least")>=0)
+      return "Passwords need at least six characters.";
+    if(m.indexOf("confirm")>=0)
+      return "Check your email for the confirmation link, then come back and sign in.";
+    if(m.indexOf("rate")>=0 || m.indexOf("too many")>=0)
+      return "Too many tries. Wait a minute and go again.";
+    return "That didn\u2019t work. Try again in a moment.";
   }
 
   acctForm.addEventListener("submit",function(e){
@@ -864,32 +914,53 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
   function joinInput(){
     var g=function(id){ var el=$(id); return el ? el.value.trim() : ""; };
-    var v={ nm:g("jname"), sn:g("jsurname"), em:g("jemail"), bk:g("jbook") };
+    var pwEl=$("jpass");
+    var v={ nm:g("jname"), sn:g("jsurname"), em:g("jemail"), bk:g("jbook"),
+            pw:(pwEl ? pwEl.value : "") };
     if(!v.nm){ joinMsg.textContent="Your name first."; $("jname").focus(); return null; }
     if(!v.sn){ joinMsg.textContent="And a surname."; $("jsurname").focus(); return null; }
     if(!EMAIL.test(v.em)){ joinMsg.textContent="That email address doesn\u2019t look right."; $("jemail").focus(); return null; }
+    if(v.pw.length<6){ joinMsg.textContent="Pick a password of at least six characters."; pwEl.focus(); return null; }
     return v;
   }
 
-  /* This shared copy has no database and nobody to send an email address to,
-     so joining just opens a shelf in whoever's browser is looking, and the
-     email address is checked for shape and then left alone. */
+  /* Joining makes a real account: an address and a password held by the
+     club's database, and a shelf row of their own to write on. */
   if(joinForm) joinForm.addEventListener("submit",function(e){
     e.preventDefault();
     var v=joinInput();
-    if(!v || busy || !db || !uid) return;
+    if(!v || busy) return;
+    if(!SB){ joinMsg.textContent="The club\u2019s database isn\u2019t connected yet, so joining is off for the moment."; return; }
     busy=true; if(joinBtn) joinBtn.disabled=true;
     joinMsg.textContent="Setting you up\u2026";
-    myDoc().set({ name:(v.nm+" "+v.sn).trim(),
-                  items:(mine && mine.b.items) || [],
-                  joined:(mine && mine.b.joined) || Date.now() }).then(function(){
-      joinMsg.textContent="You\u2019re in \u2014 Beyond the Blurb is where you write on your shelf. "+
-        "This copy keeps everything in your own browser: your email address was not sent anywhere.";
-      editingName=false;
-      paintShelf();
-    },function(err){
-      joinMsg.textContent=failMsg(err);
-    }).then(function(){ busy=false; if(joinBtn) joinBtn.disabled=false; });
+
+    var full=(v.nm+" "+v.sn).trim();
+    SB.auth.signUp({ email:v.em, password:v.pw, options:{ data:{ name:full } } })
+      .then(function(res){
+        if(res.error) return Promise.reject({ auth:res.error });
+        if(!res.data || !res.data.session){
+          joinMsg.textContent="Almost there \u2014 check your email for the confirmation link, then come back and sign in.";
+          return null;
+        }
+        adopt(res.data.session);
+        return SB.from("shelves")
+          .upsert({ user_id:uid, name:full, rec_book:(v.bk||null), items:[] },
+                  { onConflict:"user_id" })
+          .then(function(r2){
+            if(r2.error) return Promise.reject(r2.error);
+            return refresh();
+          })
+          .then(function(){
+            joinMsg.textContent="You\u2019re in. Beyond the Blurb is where you write on your shelf.";
+            joinForm.reset();
+            editingName=false;
+            setTimeout(function(){ location.hash="#blurb"; }, 800);
+          });
+      })
+      .then(null,function(err){
+        joinMsg.textContent = (err && err.auth) ? authMsg(err.auth) : failMsg(err);
+      })
+      .then(function(){ busy=false; if(joinBtn) joinBtn.disabled=false; });
   });
 
   revForm.addEventListener("submit",function(e){
@@ -930,101 +1001,143 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   }
 
   /* ====================================================================
-     SHARED COPY of the site. The real page keeps everyone's shelves in
-     the club's database, which needs a Claude sign-in. This build swaps
-     that for a stand-in that keeps everything in whoever's browser is
-     looking: same screens, same buttons, works for anybody with the
-     link, and nothing is sent anywhere or shared between people.
+     Shelves, members and reviews, kept in the club's own database.
+     Identity is an email address and a password; the table holds one row
+     per member. Everybody reads every shelf, each member writes only
+     their own, and a club admin can tidy up. The table and the access
+     rules that enforce that are in supabase/schema.sql in this repo.
      ==================================================================== */
-  var KEY = "blurb.shelves.v1", MEKEY = "blurb.me.v1";
+  var CFG = window.BLURB_SUPABASE || {};
+  var SB  = null;
+  try {
+    if (CFG.url && CFG.anonKey && window.supabase && window.supabase.createClient) {
+      SB = window.supabase.createClient(CFG.url, CFG.anonKey);
+    }
+  } catch (e) { SB = null; }
 
-  var canStore = (function(){
-    try { localStorage.setItem("blurb.probe","1");
-          localStorage.removeItem("blurb.probe"); return true; }
-    catch(e){ return false; }
-  })();
+  if (meAv) meAv.remove();          /* the shelf name carries the byline */
 
-  function stash(k,v){ if(canStore){ try{ localStorage.setItem(k,v); }catch(e){} } }
-  function fetchS(k){ if(canStore){ try{ return localStorage.getItem(k); }catch(e){} } return null; }
-
-  /* who the viewer is, as far as this copy is concerned: a random id kept
-     in their browser, so "remove" knows which reviews are theirs. */
-  uid = fetchS(MEKEY);
-  if(!uid){ uid = "you-" + Math.random().toString(36).slice(2,10); stash(MEKEY, uid); }
-
-  amOwner = true;   /* anyone poking at a shared copy may tidy it */
-  canWrite = true;
-  user = null;      /* no profile service here; the shelf name carries the byline */
-  if(meAv) meAv.remove();
-
-  /* a couple of shelves to look at, so the wall isn't blank on arrival */
-  function seed(){
-    var day = 86400000, now = Date.now();
-    return {
-      "demo-mila": { name:"Mila", joined: now - 9*day, items: [
-        { id:"d1", t:"Piranesi", a:"Susanna Clarke", s:5, at: now - 2*day,
-          b:"I went in expecting a puzzle and got a lonely, beautiful house instead. Finished it in two sittings and then immediately missed it." }]},
-      "demo-tomas": { name:"Tomás", joined: now - 20*day, items: [
-        { id:"d2", t:"The Vegetarian", a:"Han Kang", s:4, at: now - 6*day,
-          b:"Short, cold, and it sits in your head for weeks afterwards. Not a comfortable read and it isn't trying to be — I have never seen a book split a room so cleanly down the middle." }]}
-    };
+  if (!SB) {
+    /* Nothing to sign in to yet. Say so, rather than showing forms that
+       quietly throw away what someone writes. */
+    ready = true;
+    guestText.textContent = "The shelves aren\u2019t connected to the club\u2019s database yet, so there is nothing to sign in to. Everything else on the site works.";
+    showOnly(guestEl);
+    revNote.textContent = "Shelves are offline while the database is being set up.";
+    render();
+    return;
   }
 
-  var store;
-  try { store = JSON.parse(fetchS(KEY) || "null"); } catch(e){ store = null; }
-  if(!store || typeof store !== "object"){ store = seed(); }
-
-  function save(){ stash(KEY, JSON.stringify(store)); }
-
-  /* ---------- the stand-in database ---------- */
-  var listeners = [];
-  function snapshot(){
-    return {
-      metadata: { fromCache: false },
-      docs: Object.keys(store).map(function(k){
-        var body = store[k];
-        return { id: k, data: function(){ return body; } };
-      })
-    };
-  }
-  function notify(){
-    listeners.forEach(function(fn){ try { fn(snapshot()); } catch(e){} });
+  /* ---------- who is looking ---------- */
+  function adopt(session){
+    user     = (session && session.user) || null;
+    uid      = user ? user.id : null;
+    canWrite = !!user;
   }
 
+  function loadAdmin(){
+    if (!uid) { amOwner = false; return Promise.resolve(); }
+    return SB.from("club_admins").select("user_id").eq("user_id", uid).limit(1)
+      .then(function(res){ amOwner = !res.error && !!(res.data && res.data.length); },
+            function(){ amOwner = false; });
+  }
+
+  /* ---------- reading the wall ---------- */
+  function mapRow(r){
+    return { id: r.user_id,
+             b: { name:   r.name || "",
+                  items:  Array.isArray(r.items) ? r.items : [],
+                  joined: r.joined ? Date.parse(r.joined) : Date.now() } };
+  }
+
+  var loading = false;
+  function refresh(){
+    if (loading) return Promise.resolve();
+    loading = true;
+    return SB.from("shelves").select("user_id,name,items,joined").then(function(res){
+      loading = false;
+      ready = true;
+      if (res.error) { revNote.textContent = failMsg(res.error); paintShelf(); return; }
+      rows = (res.data || []).map(mapRow);
+      mine = null;
+      rows.forEach(function(r){ if (r.id === uid) mine = r; });
+      revNote.textContent = "";
+      paintShelf();
+      render();
+    }, function(err){
+      loading = false; ready = true;
+      revNote.textContent = failMsg(err);
+      paintShelf();
+    });
+  }
+
+  /* ---------- writing ---------- */
   db = {
     doc: function(path){
       var id = String(path).split("/").pop();
       return {
         set: function(body){
-          store[id] = JSON.parse(JSON.stringify(body));
-          save();
-          notify();                 /* before resolving, so the form sees the new state */
-          return Promise.resolve();
-        }
-      };
-    },
-    collection: function(){
-      return {
-        onSnapshot: function(cb){
-          listeners.push(cb);
-          Promise.resolve().then(function(){ cb(snapshot()); });
-          return function(){};
+          if (!uid) return Promise.reject({ code:"signed_out" });
+          return SB.from("shelves").upsert({
+            user_id: id,
+            name:    String(body.name || "").slice(0,40),
+            items:   (body.items || []).slice(0, MAX_PER_SHELF)
+          }, { onConflict:"user_id" }).then(function(res){
+            if (res.error) return Promise.reject(res.error);
+            return refresh();
+          });
         }
       };
     }
   };
 
-  revNote.textContent = canStore
-    ? "This is a shared copy of the site. Reviews you add stay in your own browser — nobody else sees them, and clearing your browsing data clears the shelves."
-    : "This is a shared copy of the site. Your browser isn't letting the page save anything, so reviews you add will last only until you reload.";
+  /* ---------- one member's review appears on another's open page ---------- */
+  try {
+    SB.channel("shelves-live")
+      .on("postgres_changes", { event:"*", schema:"public", table:"shelves" },
+          function(){ refresh(); })
+      .subscribe();
+  } catch (e) {}
 
-  db.collection("reviews").onSnapshot(function(snap){
-    rows = snap.docs.map(function(d){ return { id:d.id, b:(d.data()||{}) }; });
-    mine = null;
-    rows.forEach(function(r){ if(r.id===uid) mine=r; });
-    ready = true;
-    paintShelf();
-    render();
+  /* ---------- signing in and out ---------- */
+  var signForm=$("signform"), signMsg=$("signmsg"), signBtn=$("signbtn"),
+      signEmail=$("semail"), signPass=$("spass"), signOutBtn=$("signout");
+
+  if (signForm) signForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    var em=(signEmail.value||"").trim(), pw=signPass.value||"";
+    if (!EMAIL.test(em)) { signMsg.textContent="That email address doesn\u2019t look right."; signEmail.focus(); return; }
+    if (!pw)             { signMsg.textContent="And your password.";                          signPass.focus();  return; }
+    signBtn.disabled = true;
+    signMsg.textContent = "Signing you in\u2026";
+    SB.auth.signInWithPassword({ email:em, password:pw }).then(function(res){
+      signBtn.disabled = false;
+      if (res.error) { signMsg.textContent = authMsg(res.error); return; }
+      signMsg.textContent = "";
+      signForm.reset();
+      location.hash = "#blurb";
+    }, function(err){
+      signBtn.disabled = false;
+      signMsg.textContent = authMsg(err);
+    });
+  });
+
+  if (signOutBtn) signOutBtn.addEventListener("click", function(){
+    SB.auth.signOut().then(function(){
+      editingName = false;
+      location.hash = "#home";
+    });
+  });
+
+  /* ---------- start ---------- */
+  SB.auth.getSession().then(function(res){
+    adopt(res && res.data ? res.data.session : null);
+    return loadAdmin();
+  }).then(refresh, refresh);
+
+  SB.auth.onAuthStateChange(function(evt, session){
+    adopt(session);
+    loadAdmin().then(refresh, refresh);
   });
 })();
 </script>
