@@ -23,11 +23,29 @@ create table if not exists public.shelves (
   joined     timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
+  -- may we email them recommendations, and when did they say so
+  email_ok    boolean not null default false,
+  email_ok_at timestamptz,
+
   -- the client caps a shelf at 60 reviews; enforce it here too, so a
   -- tampered-with client cannot flood the table
   constraint shelves_items_is_array check (jsonb_typeof(items) = 'array'),
   constraint shelves_items_capped   check (jsonb_array_length(items) <= 60)
 );
+
+-- ---------- email consent ----------
+-- The table above already exists on the live project, so "create table
+-- if not exists" will not add these; the alters do.
+--
+-- Consent is opt-in and has to stay that way: the column defaults to
+-- false, the checkbox on the join form starts unticked, and nothing
+-- anywhere flips it on without the member doing it. email_ok_at is the
+-- evidence — an opt-in you cannot date is an opt-in you cannot defend.
+--
+-- Shelflife reads this column to decide who may be emailed. Nothing in
+-- the website itself reads it.
+alter table public.shelves add column if not exists email_ok    boolean not null default false;
+alter table public.shelves add column if not exists email_ok_at timestamptz;
 
 -- ---------- who may moderate ----------
 -- Add your own user id here after you have created your account:
@@ -110,6 +128,19 @@ drop policy if exists "admins see the admin list" on public.club_admins;
 create policy "admins see the admin list"
   on public.club_admins for select to authenticated
   using (public.is_club_admin());
+
+-- ---------- column grants ----------
+-- Anyone at all may read the shelves, which is the point of the club.
+-- A member's mailing preference is a different kind of fact: it is about
+-- a named person and it is nobody else's business. Postgres cannot carve
+-- a column out of a table-wide grant, so anon's blanket select is
+-- replaced by a list.
+--
+-- IF YOU ADD A COLUMN the public page needs to read, add it here too,
+-- or anonymous visitors will get an empty shelf and no obvious reason.
+revoke select on public.shelves from anon;
+grant  select (user_id, name, rec_book, items, joined, updated_at)
+  on public.shelves to anon;
 
 -- ---------- live updates ----------
 -- so one member's new review appears on another member's open page

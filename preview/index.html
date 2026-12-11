@@ -272,6 +272,12 @@ details p{margin-top:9px;max-width:64ch}
   background:var(--card);color:inherit;width:100%;display:block}
 textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:12px}
 .flabel{font-weight:800;font-size:.9rem;color:var(--ink-deep)}
+.consent{display:grid;grid-template-columns:auto 1fr;gap:11px;align-items:start;
+  cursor:pointer;padding:13px 15px;border:2.5px solid var(--rule);border-radius:12px;
+  background:var(--paper-soft,transparent);font-size:.92rem;line-height:1.5}
+.consent:focus-within{border-color:var(--ink-deep)}
+.consent input{width:21px;height:21px;margin:1px 0 0;accent-color:var(--ink-deep);cursor:pointer;flex:none}
+.consent .muted{display:block;font-size:.84rem;margin-top:3px}
 
 /* ---------- shelves & reviews ---------- */
 .whoami{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:18px;
@@ -589,6 +595,11 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
             <label for="jbook" class="flabel">A book you’d recommend <span class="muted">(optional)</span></label>
             <input id="jbook" class="field" name="book" maxlength="120" autocomplete="off">
           </div>
+          <label class="consent" for="jmail">
+            <input id="jmail" type="checkbox" name="emailok">
+            <span>Email me book recommendations based on what I shelve.
+              <span class="muted">Entirely optional, and every email has a one-click way out.</span></span>
+          </label>
           <div><button class="btn" id="joinbtn" type="submit">Join Blurb</button></div>
           <p class="note" id="joinmsg" role="status"></p>
         </form>
@@ -915,8 +926,10 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   function joinInput(){
     var g=function(id){ var el=$(id); return el ? el.value.trim() : ""; };
     var pwEl=$("jpass");
+    var okEl=$("jmail");
     var v={ nm:g("jname"), sn:g("jsurname"), em:g("jemail"), bk:g("jbook"),
-            pw:(pwEl ? pwEl.value : "") };
+            pw:(pwEl ? pwEl.value : ""),
+            ok:!!(okEl && okEl.checked) };
     if(!v.nm){ joinMsg.textContent="Your name first."; $("jname").focus(); return null; }
     if(!v.sn){ joinMsg.textContent="And a surname."; $("jsurname").focus(); return null; }
     if(!EMAIL.test(v.em)){ joinMsg.textContent="That email address doesn\u2019t look right."; $("jemail").focus(); return null; }
@@ -944,7 +957,9 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         }
         adopt(res.data.session);
         return SB.from("shelves")
-          .upsert({ user_id:uid, name:full, rec_book:(v.bk||null), items:[] },
+          .upsert({ user_id:uid, name:full, rec_book:(v.bk||null), items:[],
+                    email_ok:v.ok,
+                    email_ok_at:(v.ok ? new Date().toISOString() : null) },
                   { onConflict:"user_id" })
           .then(function(r2){
             if(r2.error) return Promise.reject(r2.error);
