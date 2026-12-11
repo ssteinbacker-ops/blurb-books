@@ -217,10 +217,22 @@ details p{margin-top:9px;max-width:64ch}
 .foot .hand{margin-right:auto}
 .foot .copyline{margin-right:auto}
 /* Instagram mark: inherits the ink colour, tilts a touch on hover. */
-.meicon{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;
-  border:2.5px solid var(--ink);color:var(--ink);background:var(--paper);
-  transition:background .12s,color .12s}
-.meicon:hover,.meicon[aria-current="page"]{background:var(--ink);color:var(--paper)}
+/* Written as ".navlinks a.meicon", not ".meicon", on purpose: ".navlinks a"
+   pads every link 9px/18px to make the text pills, and a lone class loses
+   to it on specificity. That padding was what pushed the figure up and to
+   the right of its own circle — it could not shrink below 18px either side,
+   so the "circle" was really a 41x38 ellipse with the glyph centred in what
+   little room was left. */
+.navlinks a.meicon{display:inline-grid;place-items:center;padding:0;
+  width:38px;height:38px;box-sizing:border-box;border-radius:50%;
+  border:2.5px solid var(--ink);color:var(--ink);background:var(--paper)}
+.navlinks a.meicon svg{display:block}
+.navlinks a.meicon:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+/* Must be restated here. ".navlinks a[aria-current]" has the same weight as
+   the rule above and loses only because it appears earlier in the file, so
+   without this the icon would never light up on its own page. */
+.navlinks a.meicon[aria-current="page"]{background:var(--hi);color:var(--ink-deep);
+  border-color:var(--ink)}
 .iglink{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;
   color:var(--ink);border:2.2px solid var(--rule);background:var(--paper);
   transition:transform .18s ease,background .18s ease}
