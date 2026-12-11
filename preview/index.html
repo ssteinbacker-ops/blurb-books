@@ -167,6 +167,28 @@ a{color:var(--ink)}
 .cover{aspect-ratio:2/3;max-width:100%;border:2.5px solid var(--rule);border-radius:6px;
   background:var(--ink-soft);display:grid;place-items:center;padding:7px;text-align:center;
   font-family:var(--display);font-size:.66rem;line-height:1.15;color:var(--ink);overflow:hidden}
+/* A book shown with its cover: the jacket on the left, everything said
+   about it on the right. The .cover rule above already draws a tinted
+   card with the title set in it, which is exactly what a book with no
+   jacket should look like — so the fallback needed no new design. */
+.bookrow{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:start}
+.bookrow .cover{width:62px}
+.bookrow img.cover{height:93px;object-fit:cover;padding:0}
+.bookrow .said{min-width:0;display:flex;flex-direction:column;gap:9px}
+@media (max-width:420px){
+  .bookrow{grid-template-columns:52px 1fr;gap:11px}
+  .bookrow .cover{width:52px}
+  .bookrow img.cover{height:78px}
+}
+
+/* Choosing the cover while writing the review. Dashed, because it is a
+   suggestion the writer can overrule, not a field they filled in. */
+.coverpick{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:center;
+  border:2px dashed var(--rule);border-radius:10px;padding:12px 14px}
+.coverpick .cover{width:62px}
+.coverpick img.cover{height:93px;object-fit:cover;padding:0}
+.coverpick .btns{display:flex;gap:9px;flex-wrap:wrap}
+
 .shelf{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .shelf li{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;padding:13px 0 18px;
   background-image:var(--rule-img);background-repeat:repeat-x;background-position:left bottom;background-size:300px 9px}
@@ -563,6 +585,19 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
               <input id="vauthor" class="field" maxlength="80" autocomplete="off">
             </div>
           </div>
+          <div class="coverpick" id="coverpick" hidden>
+            <div id="coverprev"></div>
+            <div class="stack" style="gap:7px">
+              <span class="flabel" id="coverwhat" style="margin:0"></span>
+              <div class="btns">
+                <button class="btn ghost" type="button" id="covernext"
+                  style="padding:8px 16px;font-size:.78rem" hidden>not this one?</button>
+                <button class="btn ghost" type="button" id="covernone"
+                  style="padding:8px 16px;font-size:.78rem" hidden>no cover</button>
+              </div>
+            </div>
+          </div>
+
           <div class="stack" style="gap:8px">
             <span class="flabel" id="starlabel">How was it?</span>
             <div id="stars" class="stars" role="radiogroup" aria-labelledby="starlabel"></div>
@@ -818,6 +853,122 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
      Beyond the Blurb is everybody's shelves; this is only yours, plus the
      few facts about the account. It reads the same `mine` row the rest of
      this file uses, so it is always in step with what was just written. */
+  /* ================= COVERS =================
+     A member types a title and an author, never an ISBN, so a jacket has
+     to be looked up. That happens once, HERE, while the review is being
+     written, and the id is stored on the shelf item. Looking it up when
+     the wall is drawn would mean a request per card on every visit, a
+     flicker every time, and Open Library carrying the traffic of
+     everyone READING rather than the handful of people writing.
+
+     Free-typed titles do not always resolve to the right book, and a
+     confidently wrong cover looks worse than none at all — so the
+     writer is shown what was found and can cycle through the other
+     matches or refuse them all. */
+
+  var coverCache = {};
+  var pickList = [], pickIx = 0, pickChosen = null, pickTimer = null, pickFor = "";
+
+  function coverSrc(id, size){
+    return "https://covers.openlibrary.org/b/id/" + encodeURIComponent(id)
+         + "-" + (size || "M") + ".jpg";
+  }
+
+  function blankCover(it){
+    var d = document.createElement("div");
+    d.className = "cover";
+    d.setAttribute("aria-hidden", "true");
+    d.textContent = (it && it.t) ? it.t : "";
+    return d;
+  }
+
+  function coverEl(it){
+    if(!it || !it.c) return blankCover(it);
+    var img = document.createElement("img");
+    img.className = "cover";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.width = 62; img.height = 93;
+    img.alt = it.t ? ("Cover of " + it.t) : "Book cover";
+    img.src = coverSrc(it.c, "M");
+    /* A missing jacket, a blocked request or no network must not leave a
+       broken-image icon sitting in the middle of somebody's shelf. */
+    img.addEventListener("error", function(){
+      if(img.parentNode) img.parentNode.replaceChild(blankCover(it), img);
+    });
+    return img;
+  }
+
+  /* Wraps a cover and the words about it into one row. */
+  function bookRow(it, said){
+    var row = document.createElement("div");
+    row.className = "bookrow";
+    row.appendChild(coverEl(it));
+    var col = document.createElement("div");
+    col.className = "said";
+    said.forEach(function(n){ if(n) col.appendChild(n); });
+    row.appendChild(col);
+    return row;
+  }
+
+  function findBooks(title, author){
+    var q = "https://openlibrary.org/search.json?limit=5"
+          + "&fields=title,author_name,cover_i"
+          + "&title=" + encodeURIComponent(title)
+          + (author ? "&author=" + encodeURIComponent(author) : "");
+    if(coverCache[q]) return Promise.resolve(coverCache[q]);
+    return fetch(q).then(function(r){ return r.ok ? r.json() : {docs:[]}; })
+      .then(function(d){
+        var out = (d.docs || [])
+          .filter(function(x){ return x && x.cover_i; })
+          .map(function(x){
+            return { c:x.cover_i, t:x.title || "", a:(x.author_name || [])[0] || "" };
+          });
+        coverCache[q] = out;
+        return out;
+      /* Open Library being slow or unreachable is not an error worth
+         showing anybody: the review simply goes up without a jacket. */
+      }, function(){ return []; });
+  }
+
+  function drawPick(){
+    var prev = $("coverprev"), what = $("coverwhat");
+    prev.textContent = "";
+    if(!pickList.length){
+      pickChosen = null;
+      prev.appendChild(blankCover({ t: vTitle.value.trim() }));
+      what.textContent = "No cover found for this one \u2014 it goes up with its title instead.";
+      $("covernext").hidden = true;
+      $("covernone").hidden = true;
+      return;
+    }
+    var m = pickList[pickIx % pickList.length];
+    pickChosen = m.c;
+    prev.appendChild(coverEl({ c:m.c, t:m.t }));
+    what.textContent = m.t + (m.a ? " \u2014 " + m.a : "");
+    $("covernext").hidden = pickList.length < 2;
+    $("covernone").hidden = false;
+  }
+
+  function lookForCover(){
+    var ti = vTitle.value.trim(), au = vAuthor.value.trim();
+    var key = ti + "\u0000" + au;
+    if(!ti){ $("coverpick").hidden = true; pickList = []; pickChosen = null; pickFor = ""; return; }
+    if(key === pickFor) return;              /* nothing has changed */
+    pickFor = key;
+    $("coverpick").hidden = false;
+    $("coverprev").textContent = "";
+    $("coverprev").appendChild(blankCover({ t:ti }));
+    $("coverwhat").textContent = "Looking for the cover\u2026";
+    $("covernext").hidden = true;
+    $("covernone").hidden = true;
+    findBooks(ti, au).then(function(list){
+      if(pickFor !== key) return;            /* they kept typing */
+      pickList = list; pickIx = 0;
+      drawPick();
+    });
+  }
+
   function paintProfile(){
     var guest = $("meguest"), body = $("mebody");
     if (!guest || !body) return;                 /* page not on this build */
@@ -861,18 +1012,19 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       card.className = "card minw stack";
       card.style.gap = "10px";
 
+      var rt = null;
       if (it.s) {
-        var rt = document.createElement("span");
+        rt = document.createElement("span");
         rt.className = "rating";
         rt.textContent = starText(it.s);
         rt.setAttribute("aria-label", (parseInt(it.s,10)||0) + " out of 5");
-        card.appendChild(rt);
       }
 
       var h = document.createElement("h3");
       h.className = "h3";
       h.textContent = (it.t || "Untitled") + (it.a ? " \u2014 " + it.a : "");
-      card.appendChild(h);
+
+      card.appendChild(bookRow(it, [rt, h]));
 
       if (it.b) {
         var p = document.createElement("p");
@@ -956,21 +1108,24 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         card.className="card minw stack";
         card.style.gap="11px";
 
+        var rt=null;
         if(r.it.s){
-          var rt=document.createElement("span");
+          rt=document.createElement("span");
           rt.className="rating";
           rt.textContent=starText(r.it.s);
           rt.setAttribute("aria-label", (parseInt(r.it.s,10)||0)+" out of 5");
-          card.appendChild(rt);
         }
 
         var h=document.createElement("h3");
         h.className="h3";
         h.textContent = (r.it.t||"Untitled") + (r.it.a ? " — " + r.it.a : "");
-        card.appendChild(h);
 
         var p=document.createElement("p");
         p.textContent = r.it.b || "";
+
+        /* The jacket, the stars and the title travel together; the review
+           itself runs full width underneath, where it has room to be read. */
+        card.appendChild(bookRow(r.it, [rt, h]));
         card.appendChild(p);
 
         var by=document.createElement("div");
@@ -1153,8 +1308,13 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     if(!b){ revMsg.textContent="Say something about it, even one line."; vBody.focus(); return; }
 
     var items=((mine.b.items)||[]).slice();
-    items.unshift({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,8),
-                    t:t, a:a, s:stars, b:b, at:Date.now() });
+    var item = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+                 t:t, a:a, s:stars, b:b, at:Date.now() };
+    /* Only when there is one. Every shelf shares a 60-item cap and one
+       jsonb column, so an explicit null on every book with no jacket
+       would be paid for forever. */
+    if(pickChosen) item.c = pickChosen;
+    items.unshift(item);
     if(items.length>MAX_PER_SHELF) items.length=MAX_PER_SHELF;
 
     busy=true; vSubmit.disabled=true; revMsg.textContent="Shelving it…";
@@ -1162,10 +1322,33 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       .then(function(){
         revMsg.textContent="Up it goes.";
         revForm.reset(); setStars(0);
+        pickList=[]; pickIx=0; pickChosen=null; pickFor="";
+        $("coverpick").hidden = true;
         setTimeout(function(){ if(revMsg.textContent==="Up it goes.") revMsg.textContent=""; },4000);
       },function(err){
         revMsg.textContent=failMsg(err);
       }).then(function(){ busy=false; vSubmit.disabled=false; });
+  });
+
+  /* Looking a cover up on every keystroke would be rude to Open Library
+     and useless to the writer, so it waits for a pause in the typing. */
+  function coverSoon(){ clearTimeout(pickTimer); pickTimer = setTimeout(lookForCover, 600); }
+  if(vTitle)  vTitle.addEventListener("input", coverSoon);
+  if(vAuthor) vAuthor.addEventListener("input", coverSoon);
+  if(vTitle)  vTitle.addEventListener("blur", lookForCover);
+  if(vAuthor) vAuthor.addEventListener("blur", lookForCover);
+
+  $("covernext").addEventListener("click", function(){
+    if(!pickList.length) return;
+    pickIx = (pickIx + 1) % pickList.length;
+    drawPick();
+  });
+
+  $("covernone").addEventListener("click", function(){
+    /* A deliberate refusal, not a failed lookup: keep the row visible so
+       it is clear the choice was made, and stop offering alternatives. */
+    pickList = []; pickChosen = null;
+    drawPick();
   });
 
   function removeItem(ownerUid, itemId){
