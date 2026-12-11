@@ -217,6 +217,10 @@ details p{margin-top:9px;max-width:64ch}
 .foot .hand{margin-right:auto}
 .foot .copyline{margin-right:auto}
 /* Instagram mark: inherits the ink colour, tilts a touch on hover. */
+.meicon{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;
+  border:2.5px solid var(--ink);color:var(--ink);background:var(--paper);
+  transition:background .12s,color .12s}
+.meicon:hover,.meicon[aria-current="page"]{background:var(--ink);color:var(--paper)}
 .iglink{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;
   color:var(--ink);border:2.2px solid var(--rule);background:var(--paper);
   transition:transform .18s ease,background .18s ease}
@@ -285,6 +289,11 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   background-position:left bottom;background-size:300px 9px}
 .whoami img{width:46px;height:46px;display:block;background:var(--ink-soft);
   border:2.5px solid var(--rule);border-radius:50%}
+/* The profile page has no photo, so the initial stands in for one. Same
+   circle as the picture would be, so the row lines up either way. */
+.avatar{width:46px;height:46px;flex:none;display:grid;place-items:center;
+  background:var(--ink-soft);border:2.5px solid var(--rule);border-radius:50%;
+  font-family:var(--display);font-size:1.15rem;color:var(--ink-deep);line-height:1}
 .whoami strong{font-family:var(--display);font-size:1.12rem;color:var(--ink);font-weight:400}
 .stars{display:flex;gap:7px;flex-wrap:wrap}
 .star{appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;line-height:1;
@@ -312,7 +321,17 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       <li><a href="#home" data-nav="home">home</a></li>
       <li><a href="#blurb" data-nav="blurb">beyond the blurb</a></li>
       <li><a href="#recs" data-nav="recs">our recs</a></li>
-      <li><a href="#join" data-nav="join">join</a></li>
+      <li id="navjoin"><a href="#join" data-nav="join">join</a></li>
+      <!-- Swapped for the one above the moment somebody signs in: "join" is
+           meaningless to a member, and a face is the thing people look for. -->
+      <li id="navme" hidden><a class="meicon" href="#me" data-nav="me"
+             aria-label="Your shelf" title="Your shelf">
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="8.4" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M4.8 19.8c.9-3.6 3.8-5.6 7.2-5.6s6.3 2 7.2 5.6"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </a></li>
     </ul>
   </div>
 </nav>
@@ -565,13 +584,13 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 <main id="p-join" class="page" data-page="join" hidden>
   <div class="wrap stack" style="gap:34px">
     <div class="stack" style="gap:10px">
-      <h1 class="h1">Join Blurb</h1>
-      <p class="lede">Joining Blurb is easy. Just enter your name, your email address and <span class="mark">you’re good to go</span>. If you like, you can also recommend a book.</p>
+      <h1 class="h1" id="joinhead">Join Blurb</h1>
+      <p class="lede" id="joinlede">Joining Blurb is easy. Just enter your name, your email address and <span class="mark">you’re good to go</span>. If you like, you can also recommend a book.</p>
     </div>
 
-    <section class="grid g2">
+    <section class="grid g2" style="max-width:560px">
       <div class="card minw stack">
-        <h2 class="h2" style="font-size:1.5rem">Create an account</h2>
+        <h2 class="h2" style="font-size:1.5rem" id="authtitle">Create an account</h2>
         <form id="joinform" class="stack" novalidate>
           <div class="grid g2" style="gap:14px">
             <div class="stack" style="gap:6px">
@@ -597,31 +616,20 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           </div>
           <label class="consent" for="jmail">
             <input id="jmail" type="checkbox" name="emailok">
-            <span>Email me book recommendations based on what I shelve.
-              <span class="muted">Entirely optional, and every email has a one-click way out.</span></span>
+            <span>I want to receive personalised book recommendations.
+              <span class="muted">Based on what you shelve. Entirely optional, and every email has a one-click way out.</span></span>
           </label>
-          <div><button class="btn" id="joinbtn" type="submit">Join Blurb</button></div>
+          <div class="row">
+            <button class="btn" id="joinbtn" type="submit">Join Blurb</button>
+            <button class="btn ghost" id="tosignin" type="button">Sign in</button>
+          </div>
           <p class="note" id="joinmsg" role="status"></p>
         </form>
-      </div>
 
-      <div class="card tilt-r minw stack">
-        <h2 class="h2" style="font-size:1.5rem">House rules</h2>
-        <ul style="margin:0;padding-left:20px;display:grid;gap:9px">
-          <li>You don't have to finish the book.</li>
-          <li>Review anything you've read, not only the book of the month.</li>
-          <li>Say what you actually thought. An honest three stars beats a polite five.</li>
-          <li>Spoilers are fine if you flag them first.</li>
-          <li>One book a month goes to a vote. Nominate the one you want.</li>
-          <li>Be nice about the book, be nicer about each other.</li>
-        </ul>
-        <p class="hand">that's it. that's the constitution.</p>
-      </div>
-
-      <div class="card minw stack">
-        <h2 class="h2" style="font-size:1.5rem">Already a member?</h2>
-        <p class="muted">Sign in and your shelf comes back exactly as you left it, on any device.</p>
-        <form id="signform" class="stack" novalidate>
+        <!-- Signing in reuses this one card rather than sitting in a tile of
+             its own: two forms side by side invited people to fill in the
+             wrong one, and the page only ever needs to do one of the two. -->
+        <form id="signform" class="stack" novalidate hidden>
           <div class="stack" style="gap:6px">
             <label for="semail" class="flabel">Email address</label>
             <input id="semail" class="field" type="email" maxlength="120" autocomplete="email">
@@ -630,11 +638,60 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
             <label for="spass" class="flabel">Password</label>
             <input id="spass" class="field" type="password" maxlength="72" autocomplete="current-password">
           </div>
-          <div><button class="btn" id="signbtn" type="submit">Sign in</button></div>
+          <div class="row">
+            <button class="btn" id="signbtn" type="submit">Sign in</button>
+            <button class="btn ghost" id="tojoin" type="button">Create an account</button>
+          </div>
           <p class="note" id="signmsg" role="status"></p>
         </form>
       </div>
     </section>
+  </div>
+</main>
+
+
+<main id="p-me" class="page" data-page="me" hidden>
+  <div class="wrap stack" style="gap:30px">
+
+    <div class="stack" style="gap:10px">
+      <h1 class="h1">Your shelf</h1>
+      <p class="lede" id="meintro">Everything you&rsquo;ve shelved, and the details on your account.</p>
+    </div>
+
+    <div id="meguest" class="card minw stack" hidden>
+      <p>You&rsquo;re not signed in, so there&rsquo;s no shelf to show yet.</p>
+      <div><a class="btn" href="#join">Join or sign in</a></div>
+    </div>
+
+    <div id="mebody" class="stack" style="gap:26px" hidden>
+      <section class="card minw stack" style="gap:16px">
+        <div class="whoami">
+          <span class="avatar" id="pav" aria-hidden="true"></span>
+          <div class="stack" style="gap:3px">
+            <strong id="pname" style="font-size:1.25rem"></strong>
+            <div class="byline"><span class="muted" id="pemail"></span></div>
+            <div class="byline"><span class="muted" id="pjoined"></span></div>
+          </div>
+        </div>
+        <p class="note" id="prec" hidden></p>
+        <div class="row">
+          <a class="btn" href="#blurb">Write a review</a>
+          <button class="btn ghost" id="psignout" type="button">Sign out</button>
+        </div>
+      </section>
+
+      <section class="stack" style="gap:16px">
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">What you&rsquo;ve shelved</h2>
+          <span class="muted" id="pcount"></span>
+        </div>
+        <div id="pitems" class="stack" style="gap:16px"></div>
+        <p class="muted" id="pempty" hidden>
+          Nothing on it yet. <a href="#blurb">Beyond the Blurb</a> is where you add the first one.
+        </p>
+      </section>
+    </div>
+
   </div>
 </main>
 
@@ -664,7 +721,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   "use strict";
   /* Four pages now. The FAQ is no longer a page of its own: it sits at the
      bottom of home, so #faq shows home and then scrolls down to it. */
-  var PAGES=["home","blurb","recs","join"];
+  var PAGES=["home","blurb","recs","join","me"];
   var ALIAS={reads:"recs"};        /* links made before the rename still work */
   var ONHOME={faq:"faqs"};         /* hash -> id of a section inside the home page */
 
@@ -745,12 +802,101 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   }
 
 
+  /* ---------- the profile page ----------
+     Beyond the Blurb is everybody's shelves; this is only yours, plus the
+     few facts about the account. It reads the same `mine` row the rest of
+     this file uses, so it is always in step with what was just written. */
+  function paintProfile(){
+    var guest = $("meguest"), body = $("mebody");
+    if (!guest || !body) return;                 /* page not on this build */
+
+    var navJoin = $("navjoin"), navMe = $("navme");
+    var signedIn = !!(uid && mine);
+    if (navJoin) navJoin.hidden = signedIn;
+    if (navMe)   navMe.hidden   = !signedIn;
+
+    guest.hidden = signedIn;
+    body.hidden  = !signedIn;
+    if (!signedIn) return;
+
+    var name = mine.b.name || "You";
+    var items = mine.b.items || [];
+
+    $("pname").textContent  = name;
+    $("pemail").textContent = (user && user.email) || "";
+    $("pav").textContent    = name.trim().charAt(0).toUpperCase() || "?";
+
+    var joined = mine.b.joined ? new Date(mine.b.joined) : null;
+    $("pjoined").textContent = joined
+      ? "Member since " + joined.toLocaleDateString(undefined,
+          { year:"numeric", month:"long", day:"numeric" })
+      : "";
+
+    var rec = $("prec");
+    if (mine.b.rec) { rec.hidden = false;
+                      rec.textContent = "The book you recommended when you joined: " + mine.b.rec; }
+    else            { rec.hidden = true; }
+
+    $("pcount").textContent = items.length === 0 ? ""
+      : items.length + (items.length === 1 ? " review" : " reviews");
+    $("pempty").hidden = items.length > 0;
+
+    var list = $("pitems");
+    list.textContent = "";
+    items.forEach(function(it){
+      if (!it || typeof it !== "object") return;
+      var card = document.createElement("article");
+      card.className = "card minw stack";
+      card.style.gap = "10px";
+
+      if (it.s) {
+        var rt = document.createElement("span");
+        rt.className = "rating";
+        rt.textContent = starText(it.s);
+        rt.setAttribute("aria-label", (parseInt(it.s,10)||0) + " out of 5");
+        card.appendChild(rt);
+      }
+
+      var h = document.createElement("h3");
+      h.className = "h3";
+      h.textContent = (it.t || "Untitled") + (it.a ? " \u2014 " + it.a : "");
+      card.appendChild(h);
+
+      if (it.b) {
+        var p = document.createElement("p");
+        p.style.margin = "0";
+        p.textContent = it.b;
+        card.appendChild(p);
+      }
+
+      var foot = document.createElement("div");
+      foot.className = "byline";
+      if (it.at) {
+        var when = document.createElement("span");
+        when.className = "muted";
+        when.textContent = new Date(it.at).toLocaleDateString(undefined,
+          { year:"numeric", month:"short", day:"numeric" });
+        foot.appendChild(when);
+      }
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "btn ghost sm";
+      del.textContent = "Remove";
+      del.addEventListener("click", function(){ removeItem(uid, it.id); });
+      foot.appendChild(del);
+      card.appendChild(foot);
+
+      list.appendChild(card);
+    });
+  }
+
   /* ---------- shelf state ---------- */
   function showOnly(el){
     [loadEl,guestEl,acctCta,acctForm,composer].forEach(function(n){ if(n) n.hidden = (n!==el); });
   }
 
   function paintShelf(){
+    paintProfile();                 /* same data, the other view of it */
     if(!ready){ showOnly(loadEl); return; }
     if(!db || !uid){
       guestText.textContent="Your shelf lives behind a sign-in, so it follows you between your laptop and your phone. Join the club or sign in and it appears right here.";
@@ -1069,6 +1215,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   function mapRow(r){
     return { id: r.user_id,
              b: { name:   r.name || "",
+                  rec:    r.rec_book || "",
                   items:  Array.isArray(r.items) ? r.items : [],
                   joined: r.joined ? Date.parse(r.joined) : Date.now() } };
   }
@@ -1077,7 +1224,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   function refresh(){
     if (loading) return Promise.resolve();
     loading = true;
-    return SB.from("shelves").select("user_id,name,items,joined").then(function(res){
+    return SB.from("shelves").select("user_id,name,rec_book,items,joined").then(function(res){
       loading = false;
       ready = true;
       if (res.error) { revNote.textContent = failMsg(res.error); paintShelf(); return; }
@@ -1142,6 +1289,45 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     }, function(err){
       signBtn.disabled = false;
       signMsg.textContent = authMsg(err);
+    });
+  });
+
+  /* One card, two forms. The heading changes with them so it is never
+     ambiguous which one is on screen. */
+  (function(){
+    var joinF=$("joinform"), signF=$("signform"), title=$("authtitle"),
+        toSign=$("tosignin"), toJoin=$("tojoin");
+    if(!joinF || !signF || !toSign || !toJoin) return;
+    function mode(signing){
+      joinF.hidden = signing;
+      signF.hidden = !signing;
+      if (title) title.textContent = signing ? "Sign in" : "Create an account";
+
+      /* The page heading has to move too. A banner reading "Join Blurb"
+         over a sign-in form is the sort of small wrongness that makes
+         people think they are in the wrong place and leave. */
+      var head=$("joinhead"), lede=$("joinlede");
+      if (head) head.textContent = signing ? "Welcome back" : "Join Blurb";
+      if (lede) {
+        if (signing) {
+          lede.textContent = "Sign in and your shelf comes back exactly as you left it, on any device.";
+        } else {
+          lede.innerHTML = "Joining Blurb is easy. Just enter your name, your email address and "
+            + "<span class=\"mark\">you\u2019re good to go</span>. If you like, you can also recommend a book.";
+        }
+      }
+      var first = signing ? $("semail") : $("jname");
+      if (first) first.focus();
+    }
+    toSign.addEventListener("click", function(){ mode(true); });
+    toJoin.addEventListener("click", function(){ mode(false); });
+  })();
+
+  var pSignOut = $("psignout");
+  if (pSignOut) pSignOut.addEventListener("click", function(){
+    SB.auth.signOut().then(function(){
+      editingName = false;
+      location.hash = "#home";
     });
   });
 
