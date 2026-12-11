@@ -430,9 +430,25 @@ async function route() {
   } catch (err) {
     show($("app"), false);
     show($("gate"), true);
-    $("gerr").textContent = err.status === 403
-      ? "That account is signed in, but it is not on the club's admin list."
-      : err.message;
+    /* Three different things look identical from the sign-in box —
+       a wrong password, an account that is not an admin, and a console
+       with no keys — and only the last one is nobody's fault. Say which,
+       and for the last one say exactly what is missing: the server
+       already knows, and keeping it to itself helps no one. */
+    var missing = (err.data && err.data.missing) || [];
+    if (err.status === 403) {
+      $("gerr").textContent = "You are signed in, but this account is not on the " +
+        "club's admin list, so there is nothing here for it yet.";
+    } else if (err.status === 503 && missing.length) {
+      $("gerr").innerHTML = "<b>You are signed in — the console itself is not set " +
+        "up yet.</b><br>Still missing from Netlify's environment variables: <b>" +
+        esc(missing.join(", ")) + "</b>.<br>Add them under Site configuration → " +
+        "Environment variables (for <i>all</i> deploy contexts, not production only), " +
+        "then Deploys → Trigger deploy → Clear cache and deploy site. " +
+        "There is a walkthrough in admin/README.md.";
+    } else {
+      $("gerr").textContent = err.message;
+    }
     show($("gerr"), true);
     return;
   }
