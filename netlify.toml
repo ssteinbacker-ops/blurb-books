@@ -51,3 +51,13 @@
   for = "/admin/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# The functions' own source sits inside the published folder, so without
+# this it would also be served as static files at /netlify/lib/club.mjs
+# and friends. Nothing secret is in them — the keys are environment
+# variables and this repository is public — but server-side code should
+# not be downloadable from the site it runs behind.
+[[redirects]]
+  from = "/netlify/*"
+  to   = "/404.html"
+  status = 404
