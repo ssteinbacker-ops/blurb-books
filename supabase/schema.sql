@@ -228,3 +228,73 @@ alter table public.sends enable row level security;
 -- RLS enabled and no policy granting anything, every request that
 -- arrives with the publishable key — which is every request from a
 -- browser — is refused.
+
+-- ============================================================
+-- FOLLOWING
+--
+-- One row per "this member follows that member". The primary key is the
+-- pair, so following somebody twice is impossible rather than merely
+-- discouraged, and a check constraint stops anyone following themselves.
+--
+-- Readable by everyone, on purpose. Every shelf on this site is already
+-- public and so is every name on it, so who reads whom is not a secret
+-- being kept -- and a follower count that only the follower can see is
+-- not a count. Writing is a different matter: a row can only be created
+-- or removed by the person doing the following, which is what stops one
+-- member adding followers to themselves or dropping somebody else's.
+-- ============================================================
+
+create table if not exists public.follows (
+  follower_id uuid        not null references auth.users (id) on delete cascade,
+  followee_id uuid        not null references auth.users (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (follower_id, followee_id),
+  constraint follows_not_yourself check (follower_id <> followee_id)
+);
+
+-- the follower list of one member, which is the direction the primary
+-- key does not already cover
+create index if not exists follows_followee on public.follows (followee_id);
+
+alter table public.follows enable row level security;
+
+-- Created only if absent, so this file stays safe to run again without
+-- dropping a policy that is protecting live rows while it is replaced.
+do $$
+begin
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='follows'
+                   and policyname='follows are readable by everyone') then
+    create policy "follows are readable by everyone"
+      on public.follows for select using (true);
+  end if;
+
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='follows'
+                   and policyname='a member follows only as themselves') then
+    create policy "a member follows only as themselves"
+      on public.follows for insert to authenticated
+      with check (follower_id = auth.uid());
+  end if;
+
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='follows'
+                   and policyname='a member unfollows only their own') then
+    create policy "a member unfollows only their own"
+      on public.follows for delete to authenticated
+      using (follower_id = auth.uid());
+  end if;
+end
+$$;
+
+-- so a follow taken out on a phone shows on the same person's laptop
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='follows'
+  ) then
+    alter publication supabase_realtime add table public.follows;
+  end if;
+end
+$$;

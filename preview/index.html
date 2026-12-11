@@ -729,6 +729,30 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
       <section class="stack" style="gap:16px">
         <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Who you follow</h2>
+          <span class="muted" id="pfolcount"></span>
+        </div>
+        <ul id="pfollowing" class="shelf"></ul>
+        <p class="muted" id="pfolempty" hidden>
+          Nobody yet. On <a href="#blurb">Beyond the Blurb</a> there&rsquo;s a
+          <strong>follow</strong> button under every review &mdash; press it and that
+          reader&rsquo;s books start showing up here.
+        </p>
+      </section>
+
+      <section class="stack" style="gap:16px" id="pfeedwrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">What they&rsquo;ve been reading</h2>
+          <span class="muted" id="pfeedcount"></span>
+        </div>
+        <div id="pfeed" class="stack" style="gap:16px"></div>
+        <p class="muted" id="pfeedempty" hidden>
+          Nothing from them yet. The moment one of them shelves a book it turns up here.
+        </p>
+      </section>
+
+      <section class="stack" style="gap:16px">
+        <div class="row" style="justify-content:space-between">
           <h2 class="h2" style="font-size:1.6rem">What you&rsquo;ve shelved</h2>
           <span class="muted" id="pcount"></span>
         </div>
@@ -853,6 +877,71 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
      Beyond the Blurb is everybody's shelves; this is only yours, plus the
      few facts about the account. It reads the same `mine` row the rest of
      this file uses, so it is always in step with what was just written. */
+  /* ================= FOLLOWING =================
+     Who follows whom is one small table, and the whole club's worth of
+     it is a few hundred bytes -- so it is fetched in one go and counted
+     here rather than asking the database a question per member.
+
+     The wall already holds every shelf in `rows`, so "reviews by people
+     I follow" needs no further query at all: it is a filter over what is
+     on the page. That stops being true at a few thousand members, and
+     the fix then is a query with an `in` list -- but building that now
+     would be inventing a problem. */
+
+  var following = {};      /* followee uid -> true, for me */
+  var followers = {};      /* uid -> how many people follow them */
+
+  function loadFollows(){
+    following = {}; followers = {};
+    return SB.from("follows").select("follower_id,followee_id").then(function(res){
+      if (res.error) return;
+      (res.data || []).forEach(function(r){
+        followers[r.followee_id] = (followers[r.followee_id] || 0) + 1;
+        if (uid && r.follower_id === uid) following[r.followee_id] = true;
+      });
+    }, function(){});
+  }
+
+  function setFollow(who, on){
+    if (!uid || !who || who === uid) return Promise.resolve();
+    /* Shown as done before the database agrees. A follow is small and
+       reversible, and waiting on a round trip to redraw a button makes
+       the whole page feel broken. If it fails, the reload puts it back. */
+    if (on) following[who] = true; else delete following[who];
+    followers[who] = Math.max(0, (followers[who] || 0) + (on ? 1 : -1));
+    render(); paintProfile();
+
+    var q = on
+      ? SB.from("follows").insert({ follower_id: uid, followee_id: who })
+      : SB.from("follows").delete().eq("follower_id", uid).eq("followee_id", who);
+
+    return q.then(function(res){
+      if (res && res.error) throw res.error;
+    }, function(err){
+      revNote.textContent = failMsg(err);
+      return loadFollows().then(function(){ render(); paintProfile(); });
+    });
+  }
+
+  /* The button that goes under somebody else’s review. Never under your
+     own: following yourself is refused by the database anyway, and an
+     offer that cannot be taken is just clutter. */
+  function followBtn(who){
+    if (!uid || !who || who === uid) return null;
+    var on = !!following[who];
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn ghost";
+    b.style.cssText = "padding:7px 16px;font-size:.76rem";
+    b.textContent = on ? "following" : "follow";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.addEventListener("click", function(){
+      b.disabled = true;
+      setFollow(who, !on);
+    });
+    return b;
+  }
+
   /* ================= COVERS =================
      A member types a title and an author, never an ISBN, so a jacket has
      to be looked up. That happens once, HERE, while the review is being
@@ -969,6 +1058,116 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     });
   }
 
+  /* Who you follow, and what they have been reading. Both are drawn
+     from `rows`, which the wall already loaded, so neither costs a
+     query. */
+  function paintFollowing(){
+    var ul = $("pfollowing"), empty = $("pfolempty"), count = $("pfolcount");
+    if(!ul) return;
+    ul.textContent = "";
+
+    var who = Object.keys(following);
+    count.textContent = who.length
+      ? who.length + (who.length === 1 ? " reader" : " readers")
+      : "";
+    empty.hidden = who.length > 0;
+
+    /* A name, how much is on their shelf, and the way back out. */
+    who.forEach(function(id){
+      var row = null;
+      rows.forEach(function(r){ if(r.id === id) row = r; });
+      var li = document.createElement("li");
+
+      var nm = document.createElement("span");
+      nm.className = "t";
+      nm.textContent = (row && row.b.name) || "A reader";
+      li.appendChild(nm);
+
+      var n = row ? (row.b.items || []).length : 0;
+      var m = document.createElement("span");
+      m.className = "m";
+      m.textContent = n === 1 ? "1 review" : n + " reviews";
+      li.appendChild(m);
+
+      var off = document.createElement("button");
+      off.type = "button";
+      off.className = "btn ghost";
+      off.style.cssText = "padding:6px 14px;font-size:.74rem";
+      off.textContent = "unfollow";
+      off.addEventListener("click", function(){ off.disabled = true; setFollow(id, false); });
+      li.appendChild(off);
+
+      ul.appendChild(li);
+    });
+
+    paintFeed(who);
+  }
+
+  function paintFeed(who){
+    var wrap = $("pfeedwrap"), box = $("pfeed"), empty = $("pfeedempty"), count = $("pfeedcount");
+    if(!wrap) return;
+    wrap.hidden = !who.length;
+    if(!who.length) return;
+    box.textContent = "";
+
+    var mix = [];
+    rows.forEach(function(r){
+      if(following[r.id] !== true) return;
+      (r.b.items || []).forEach(function(it){
+        if(it && typeof it === "object") mix.push({ name:r.b.name || "A reader", it:it });
+      });
+    });
+    mix.sort(function(a,b){ return (b.it.at||0) - (a.it.at||0); });
+
+    count.textContent = mix.length
+      ? mix.length + (mix.length === 1 ? " review" : " reviews")
+      : "";
+    empty.hidden = mix.length > 0;
+
+    /* The most recent twenty. A feed is for keeping up, not for reading
+       somebody's whole shelf -- their shelf is the place for that. */
+    mix.slice(0, 20).forEach(function(r){
+      var card = document.createElement("article");
+      card.className = "card minw stack";
+      card.style.gap = "10px";
+
+      var rt = null;
+      if(r.it.s){
+        rt = document.createElement("span");
+        rt.className = "rating";
+        rt.textContent = starText(r.it.s);
+        rt.setAttribute("aria-label", (parseInt(r.it.s,10)||0) + " out of 5");
+      }
+      var h = document.createElement("h3");
+      h.className = "h3";
+      h.textContent = (r.it.t || "Untitled") + (r.it.a ? " \u2014 " + r.it.a : "");
+      card.appendChild(bookRow(r.it, [rt, h]));
+
+      if(r.it.b){
+        var para = document.createElement("p");
+        para.style.margin = "0";
+        para.textContent = r.it.b;
+        card.appendChild(para);
+      }
+
+      var by = document.createElement("div");
+      by.className = "byline";
+      var nm = document.createElement("span");
+      nm.className = "hand";
+      nm.textContent = "\u2014 " + r.name;
+      by.appendChild(nm);
+      if(r.it.at){
+        var when = document.createElement("span");
+        when.className = "muted";
+        when.textContent = new Date(r.it.at).toLocaleDateString(undefined,
+          { year:"numeric", month:"short", day:"numeric" });
+        by.appendChild(when);
+      }
+      card.appendChild(by);
+      box.appendChild(card);
+    });
+  }
+
   function paintProfile(){
     var guest = $("meguest"), body = $("mebody");
     if (!guest || !body) return;                 /* page not on this build */
@@ -1003,6 +1202,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     $("pcount").textContent = items.length === 0 ? ""
       : items.length + (items.length === 1 ? " review" : " reviews");
     $("pempty").hidden = items.length > 0;
+
+    paintFollowing();
 
     var list = $("pitems");
     list.textContent = "";
@@ -1140,6 +1341,9 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         nm.className="hand";
         nm.textContent = "— " + (r.name || (prof && prof.name) || "Someone");
         by.appendChild(nm);
+
+        var fb = followBtn(r.uid);
+        if(fb) by.appendChild(fb);
 
         if(uid && (r.uid===uid || amOwner)){
           var x=document.createElement("button");
@@ -1427,8 +1631,12 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       mine = null;
       rows.forEach(function(r){ if (r.id === uid) mine = r; });
       revNote.textContent = "";
+      /* Draw immediately with whatever follow state is already known,
+         then again once the fresh one lands. Waiting on a second round
+         trip before showing anybody's shelf would be a poor trade. */
       paintShelf();
       render();
+      loadFollows().then(function(){ paintShelf(); render(); });
     }, function(err){
       loading = false; ready = true;
       revNote.textContent = failMsg(err);
@@ -1461,6 +1669,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     SB.channel("shelves-live")
       .on("postgres_changes", { event:"*", schema:"public", table:"shelves" },
           function(){ refresh(); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"follows" },
+          function(){ loadFollows().then(function(){ render(); paintProfile(); }); })
       .subscribe();
   } catch (e) {}
 
