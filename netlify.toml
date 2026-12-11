@@ -1,0 +1,53 @@
+# How Netlify builds and serves this site.
+#
+# There is no build step: the site is hand-written HTML, published exactly
+# as it sits in the repository. What this file is really for is the second
+# half of the site — the functions in netlify/functions, which run on
+# Netlify's servers rather than in anybody's browser.
+#
+# That distinction is the whole point of them. Reading the club's member
+# list needs Supabase's SECRET key, and sending email needs a Brevo key.
+# Neither may ever reach a browser: the secret key bypasses every row
+# level security policy in supabase/schema.sql, and the Brevo key can
+# send mail as blurb-books.com. They live in Netlify's environment
+# variables instead, where only the functions can read them.
+#
+# Set them in Netlify → Site configuration → Environment variables:
+#
+#   SUPABASE_SECRET_KEY   sb_secret_...     (Supabase → API keys)
+#   BREVO_API_KEY         xkeysib-...       (Brevo → SMTP & API)
+#   UNSUB_SECRET          any long random string, see netlify/lib/club.mjs
+#
+# SUPABASE_URL is not secret — it is in preview/supabase-config.js, which
+# the browser downloads — so it is defaulted in code and only needs an
+# environment variable if the project ever moves.
+
+[build]
+  publish    = "."
+  functions  = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# A friendlier address for the unsubscribe link that goes out in email.
+# Email clients show the URL on hover, and "/unsubscribe" reads like a
+# promise where "/.netlify/functions/unsubscribe" reads like a trick.
+[[redirects]]
+  from = "/unsubscribe"
+  to   = "/.netlify/functions/unsubscribe"
+  status = 200
+
+# The console itself. /admin is nicer to type and to say out loud than
+# /admin/index.html, and it is the address a collaborator gets sent.
+[[redirects]]
+  from = "/admin"
+  to   = "/admin/index.html"
+  status = 200
+
+# The console must never be indexed. It is gated on the server, so a
+# search result would leak nothing but its existence — and there is no
+# reason to leak even that.
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
