@@ -50,6 +50,14 @@
   to   = "/admin/index.html"
   status = 200
 
+# The email on its own, with no sign-in: the words can be worked out and
+# agreed before any of the sending machinery exists. It reaches no data
+# and can send nothing, so it needs no gate.
+[[redirects]]
+  from = "/email"
+  to   = "/admin/template.html"
+  status = 200
+
 # The console must never be indexed. It is gated on the server, so a
 # search result would leak nothing but its existence — and there is no
 # reason to leak even that.

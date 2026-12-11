@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Blurb — email template</title>
+
+<!--
+  THE EMAIL, ON ITS OWN
+  =====================
+  Type on the left, watch the email on the right. No sign-in, no keys,
+  no database — this page cannot send anything and cannot see anybody.
+  It is here so the words can be worked out and argued over before the
+  sending side is set up, and so two people can look at the same thing.
+
+  The preview is built by the same buildEmail() that the real send uses
+  (netlify/lib/email.mjs, through the email-preview function), so what
+  you see here is the email, not an impression of it.
+
+  Your draft is kept in this browser. It is not shared and not saved
+  anywhere else — to hand it to somebody, press Copy the words.
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="icon" href="/logo.png">
+
+<style>
+:root{
+  color-scheme:light;
+  --ink:#455CAA; --ink-deep:#32408A; --ink-soft:#E7ECFB; --hi:#FFE45C;
+  --paper:#F6F7FC; --card:#FFFFFF; --rule:#D7DFF6; --muted:#5F6B97; --text:#262B3D;
+  --body:"Nunito","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:15px/1.6 var(--body)}
+h1,h2{margin:0;line-height:1.25}
+a{color:var(--ink)}
+
+.top{background:var(--card);border-bottom:1px solid var(--rule)}
+.top .in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:13px 18px;flex-wrap:wrap}
+.top img{width:34px;height:34px}
+.top h1{font-size:17px;font-weight:800;color:var(--ink-deep)}
+.top .sub{font-size:13px;color:var(--muted)}
+.top .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+.cols{max-width:1180px;margin:0 auto;padding:18px;display:grid;
+      grid-template-columns:minmax(330px,1fr) minmax(360px,1.05fr);gap:18px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+
+.card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px 20px}
+.card h2{font-size:15px;font-weight:800;color:var(--ink-deep);margin-bottom:3px}
+.card .note{font-size:13px;color:var(--muted);margin:0 0 14px}
+
+label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:14px 0 5px}
+label:first-of-type{margin-top:0}
+input[type=text],textarea,select{width:100%;font:inherit;color:var(--text);background:#fff;
+  border:1px solid var(--rule);border-radius:9px;padding:10px 12px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--ink);outline-offset:1px;border-color:var(--ink)}
+textarea{resize:vertical;min-height:300px;line-height:1.65}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:560px){.two{grid-template-columns:1fr}}
+
+button{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--ink);
+  background:var(--ink);color:#fff;border-radius:9px;padding:9px 16px;font-size:13.5px}
+button:hover{background:var(--ink-deep);border-color:var(--ink-deep)}
+button.ghost{background:#fff;color:var(--ink)}
+button.ghost:hover{background:var(--ink-soft);color:var(--ink-deep)}
+
+.hint{font-size:12.5px;color:var(--muted);margin:10px 0 0;
+      background:var(--ink-soft);border-radius:9px;padding:11px 13px}
+.hint b{color:var(--ink-deep)}
+.hint code{background:#fff;border:1px solid var(--rule);border-radius:4px;padding:1px 5px;font-size:12px}
+
+.frame{position:sticky;top:18px}
+iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:1px solid var(--rule);
+       border-radius:11px;background:#fff;display:block}
+.state{font-size:12.5px;color:var(--muted);margin:9px 2px 0;min-height:18px}
+.said{color:#1F7A4D;font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="in">
+  <img src="/logo.png" alt="">
+  <div>
+    <h1>The Blurb email</h1>
+    <div class="sub">Type on the left. No sign-in, nothing is sent, nobody is emailed.</div>
+  </div>
+  <div class="right">
+    <select id="aud" aria-label="Which footer">
+      <option value="members">Footer: to the club</option>
+      <option value="waiting">Footer: to the waiting list</option>
+    </select>
+    <button class="ghost" id="copy">Copy the words</button>
+    <button class="ghost" id="reset">Start again</button>
+  </div>
+</div></div>
+
+<div class="cols">
+  <section class="card">
+    <h2>Write it</h2>
+    <p class="note">Changes show on the right as you type. Your draft stays in this
+      browser — nobody else sees it until you send them the words.</p>
+
+    <label for="subject">Subject</label>
+    <input id="subject" type="text" maxlength="140">
+
+    <div class="two">
+      <div>
+        <label for="preheader">Preview line</label>
+        <input id="preheader" type="text" maxlength="160">
+      </div>
+      <div>
+        <label for="greeting">Opening line</label>
+        <input id="greeting" type="text" maxlength="60">
+      </div>
+    </div>
+
+    <label for="body">Message</label>
+    <textarea id="body"></textarea>
+
+    <p class="hint">
+      <b>Blank line</b> between paragraphs.<br>
+      <b>A heading:</b> start the line with <code>## </code><br>
+      <b>The blue button:</b> a line on its own like
+      <code>[Claim your shelf](https://blurb-books.com)</code><br>
+      Plain text only — pasting from Word brings Word's formatting with it,
+      which is what breaks emails on phones.
+    </p>
+  </section>
+
+  <section class="frame">
+    <iframe id="out" title="The email" sandbox=""></iframe>
+    <p class="state" id="state"></p>
+  </section>
+</div>
+
+<script>
+/* No framework, no build step, like the rest of the site. The preview is
+   rendered by the server so that it is built by the same code as a real
+   send; everything else here is a textarea and a timer. */
+
+var START = {
+  subject: "Blurb is open",
+  preheader: "You asked to hear when the book club was live. It is.",
+  greeting: "Hello,",
+  body: "A while ago you left your email on a nearly empty page and asked to hear "
+      + "when Blurb was ready. Thank you for waiting. It’s ready.\n\n"
+      + "## How it works\n\n"
+      + "You get a shelf. You put books on it and say what you honestly thought — "
+      + "three stars with a reason beats five out of politeness. Everyone else can "
+      + "read it, and you can read theirs.\n\n"
+      + "One book a month goes to a vote, and you can nominate the one you want.\n\n"
+      + "[Claim your shelf](https://blurb-books.com)",
+};
+
+var KEY = "blurb-email-draft";
+var FIELDS = ["subject", "preheader", "greeting", "body"];
+function $(id) { return document.getElementById(id); }
+
+function draft() {
+  var d = { audience: $("aud").value };
+  FIELDS.forEach(function (f) { d[f] = $(f).value; });
+  return d;
+}
+
+function load() {
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  var d = saved || START;
+  FIELDS.forEach(function (f) { $(f).value = d[f] == null ? "" : d[f]; });
+  if (d.audience) $("aud").value = d.audience;
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(draft())); } catch (e) {}
+}
+
+var timer = null, inflight = 0;
+function render() {
+  var mine = ++inflight;
+  $("state").textContent = "drawing…";
+  fetch("/.netlify/functions/email-preview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(draft()),
+  }).then(function (r) { return r.json(); }).then(function (data) {
+    if (mine !== inflight) return;          // a newer keystroke won
+    if (!data.html) throw new Error(data.error || "no email came back");
+    /* Sandboxed: the preview cannot run anything and its links are dead.
+       It is a picture of an email. */
+    $("out").srcdoc = data.html;
+    $("state").textContent = "From " + data.sender.name + " <" + data.sender.email + ">"
+      + " · " + data.html.length.toLocaleString() + " bytes";
+  }).catch(function (err) {
+    if (mine !== inflight) return;
+    $("state").textContent = "Could not draw it: " + err.message;
+  });
+}
+
+function changed() {
+  save();
+  clearTimeout(timer);
+  timer = setTimeout(render, 350);     // wait for a pause in typing
+}
+
+FIELDS.forEach(function (f) { $(f).addEventListener("input", changed); });
+$("aud").addEventListener("change", changed);
+
+$("copy").addEventListener("click", function () {
+  var d = draft();
+  var text = "SUBJECT\n" + d.subject + "\n\nPREVIEW LINE\n" + d.preheader +
+             "\n\nOPENING LINE\n" + d.greeting + "\n\nMESSAGE\n" + d.body + "\n";
+  navigator.clipboard.writeText(text).then(function () {
+    $("state").innerHTML = '<span class="said">Copied — paste it to whoever needs it.</span>';
+  }, function () {
+    $("state").textContent = "This browser would not let the page copy. Select the text instead.";
+  });
+});
+
+$("reset").addEventListener("click", function () {
+  if (!confirm("Throw away this draft and go back to the starting text?")) return;
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  FIELDS.forEach(function (f) { $(f).value = START[f]; });
+  render();
+});
+
+load();
+render();
+</script>
+</body>
+</html>
