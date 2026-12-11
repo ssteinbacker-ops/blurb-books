@@ -57,7 +57,10 @@
 # and friends. Nothing secret is in them — the keys are environment
 # variables and this repository is public — but server-side code should
 # not be downloadable from the site it runs behind.
+# force is the whole point of this rule: without it an existing file
+# wins over a redirect, and these are existing files.
 [[redirects]]
   from = "/netlify/*"
   to   = "/404.html"
   status = 404
+  force = true
