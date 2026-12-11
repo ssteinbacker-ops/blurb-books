@@ -957,12 +957,20 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         }
         adopt(res.data.session);
         return SB.from("shelves")
-          .upsert({ user_id:uid, name:full, rec_book:(v.bk||null), items:[],
-                    email_ok:v.ok,
-                    email_ok_at:(v.ok ? new Date().toISOString() : null) },
+          .upsert({ user_id:uid, name:full, rec_book:(v.bk||null), items:[] },
                   { onConflict:"user_id" })
           .then(function(r2){
             if(r2.error) return Promise.reject(r2.error);
+            /* Their mailing preference lives in its own table, so that a
+               shelf — which everyone can read — never carries it. Failing
+               to record it must not cost them their account, so this is
+               deliberately not part of the chain above: the worst case is
+               that nobody emails them, which is the safe way to be wrong. */
+            SB.from("member_prefs").upsert({
+              user_id: uid,
+              email_ok: v.ok,
+              email_ok_at: (v.ok ? new Date().toISOString() : null)
+            }, { onConflict:"user_id" }).then(null, function(){});
             return refresh();
           })
           .then(function(){
