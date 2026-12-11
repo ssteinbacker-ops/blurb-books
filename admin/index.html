@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Blurb — console</title>
+
+<!--
+  THE BLURB CONSOLE
+  =================
+  Write an email, see who it will reach, send it. That is the whole job.
+
+  This page holds no keys and no member data of its own. Everything it
+  shows arrives from the functions in netlify/functions, and every one
+  of those checks, on every request, that the signed-in account is in
+  public.club_admins. Signing in to Blurb is not enough to see anything
+  here; being an admin of the club is.
+
+  Which also means there is nothing to protect in this file. Anybody may
+  load it. Without an admin session it shows a sign-in box and nothing
+  else, because there is nothing else in it.
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="icon" href="/logo.png">
+
+<style>
+/* The club's colours, calmer than the site's. The site is a zine; this
+   is a desk. Same blue, same yellow, no tilted cards — a tool that
+   sends email to real people should look like it means it. */
+:root{
+  color-scheme:light;
+  --ink:#455CAA;
+  --ink-deep:#32408A;
+  --ink-soft:#E7ECFB;
+  --hi:#FFE45C;
+  --paper:#F6F7FC;
+  --card:#FFFFFF;
+  --rule:#D7DFF6;
+  --muted:#5F6B97;
+  --text:#262B3D;
+  --warn:#B4541E;
+  --warn-bg:#FDF2E7;
+  --good:#1F7A4D;
+  --body:"Nunito","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:15px/1.6 var(--body)}
+h1,h2,h3{margin:0;line-height:1.25}
+a{color:var(--ink)}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px 80px}
+
+/* ---------- top ---------- */
+.top{background:var(--card);border-bottom:1px solid var(--rule);margin-bottom:22px}
+.top .wrap{display:flex;align-items:center;gap:14px;padding:14px 16px;flex-wrap:wrap}
+.top img{width:36px;height:36px}
+.top h1{font-size:18px;font-weight:800;color:var(--ink-deep)}
+.top .who{margin-left:auto;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:10px}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+.tab{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--rule);
+     background:var(--card);color:var(--muted);border-radius:999px;padding:8px 18px}
+.tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);border:1px solid var(--rule);border-radius:14px;
+      padding:20px 22px;margin-bottom:16px}
+.card h2{font-size:16px;font-weight:800;color:var(--ink-deep);margin-bottom:4px}
+.card .sub{font-size:13.5px;color:var(--muted);margin:0 0 16px}
+.note{border-left:4px solid var(--ink);background:var(--ink-soft)}
+.note.bad{border-left-color:var(--warn);background:var(--warn-bg)}
+.note h2{color:var(--warn)}
+
+/* ---------- forms ---------- */
+label{display:block;font-size:13px;font-weight:700;color:var(--muted);
+      margin:14px 0 5px;letter-spacing:.01em}
+input[type=text],input[type=email],input[type=password],textarea,select{
+  width:100%;font:inherit;color:var(--text);background:#fff;
+  border:1px solid var(--rule);border-radius:9px;padding:10px 12px}
+input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px;border-color:var(--ink)}
+textarea{resize:vertical;min-height:90px;line-height:1.65}
+textarea.big{min-height:260px}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row.end{justify-content:flex-end}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media (max-width:620px){.grid2{grid-template-columns:1fr}}
+
+button{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--ink);
+       background:var(--ink);color:#fff;border-radius:9px;padding:11px 20px}
+button:hover:not(:disabled){background:var(--ink-deep);border-color:var(--ink-deep)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:#fff;color:var(--ink)}
+button.ghost:hover:not(:disabled){background:var(--ink-soft);color:var(--ink-deep)}
+button.danger{background:#fff;border-color:var(--warn);color:var(--warn)}
+button.sm{padding:7px 14px;font-size:13.5px}
+
+/* ---------- audience choice ---------- */
+.pick{display:block;border:1px solid var(--rule);border-radius:11px;padding:13px 15px;
+      margin-bottom:9px;cursor:pointer}
+.pick:has(input:checked){border-color:var(--ink);background:var(--ink-soft)}
+.pick input{margin-right:9px}
+.pick b{font-weight:800;color:var(--ink-deep)}
+.pick .sub{margin:4px 0 0 25px;font-size:13px}
+
+/* ---------- numbers ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font-size:26px;font-weight:800;color:var(--ink-deep);line-height:1.1}
+.stat span{font-size:12.5px;color:var(--muted)}
+
+/* ---------- lists ---------- */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;
+   color:var(--muted);padding:0 10px 8px 0;font-weight:700}
+td{padding:10px 10px 10px 0;border-top:1px solid var(--rule);vertical-align:top}
+td.num{text-align:right;white-space:nowrap}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;
+      background:var(--ink-soft);color:var(--ink-deep);white-space:nowrap}
+.chip.off{background:#F0F1F5;color:#7A8194}
+.chip.no{background:var(--warn-bg);color:var(--warn)}
+.chip.yes{background:var(--hi);color:#4A3A00}
+.mail{color:var(--muted);font-size:13px;word-break:break-all}
+
+/* ---------- preview ---------- */
+iframe{width:100%;height:560px;border:1px solid var(--rule);border-radius:11px;background:#fff}
+
+/* ---------- progress ---------- */
+.bar{height:9px;background:var(--ink-soft);border-radius:999px;overflow:hidden;margin:12px 0 8px}
+.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .25s}
+
+/* ---------- sign in ---------- */
+.gate{max-width:390px;margin:9vh auto;text-align:center}
+.gate img{width:72px;margin-bottom:16px}
+.gate .card{text-align:left}
+
+.err{color:var(--warn);font-size:13.5px;margin:10px 0 0}
+.ok{color:var(--good);font-size:13.5px;margin:10px 0 0}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;font-size:14px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--rule);
+      border-top-color:var(--ink);border-radius:50%;animation:s .7s linear infinite;
+      vertical-align:-2px;margin-right:7px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ============ SIGNED OUT ============ -->
+<div id="gate" class="gate" hidden>
+  <img src="/logo.png" alt="Blurb">
+  <div class="card">
+    <h2>Blurb console</h2>
+    <p class="sub">Sign in with your Blurb account.</p>
+    <form id="signin">
+      <label for="gmail">Email</label>
+      <input id="gmail" type="email" autocomplete="username" required>
+      <label for="gpass">Password</label>
+      <input id="gpass" type="password" autocomplete="current-password" required>
+      <div class="row end" style="margin-top:16px">
+        <button type="submit" id="gbtn">Sign in</button>
+      </div>
+      <p class="err" id="gerr" hidden></p>
+    </form>
+  </div>
+  <p class="hint">Only accounts on the club's admin list can open the console.</p>
+</div>
+
+<!-- ============ SIGNED IN ============ -->
+<div id="app" hidden>
+  <div class="top"><div class="wrap">
+    <img src="/logo.png" alt="">
+    <h1>Blurb console</h1>
+    <div class="who">
+      <span id="whoami"></span>
+      <button class="ghost sm" id="signout">Sign out</button>
+    </div>
+  </div></div>
+
+  <div class="wrap">
+    <div id="notices"></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-view="write" aria-selected="true">Write an email</button>
+      <button class="tab" role="tab" data-view="club" aria-selected="false">The club</button>
+      <button class="tab" role="tab" data-view="sent" aria-selected="false">Already sent</button>
+    </div>
+
+    <!-- ---------- WRITE ---------- -->
+    <section id="v-write">
+      <div class="card">
+        <h2>Who gets it</h2>
+        <p class="sub">Anyone who has unsubscribed is left out of both of these, always.</p>
+
+        <label class="pick">
+          <input type="radio" name="aud" value="members" checked>
+          <b>The club</b>
+          <div class="sub" id="audmembers">counting…</div>
+        </label>
+
+        <label class="pick">
+          <input type="radio" name="aud" value="custom">
+          <b>Addresses I paste in</b>
+          <div class="sub">For a one-off — the people still waiting to hear that Blurb is
+            live, say. They never agreed to recommendations, so keep it to what they asked for.</div>
+        </label>
+
+        <div id="custombox" hidden>
+          <label for="addrs">One per line, or separated by commas</label>
+          <textarea id="addrs" placeholder="someone@example.org&#10;another@example.org"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>The email</h2>
+        <p class="sub">It goes out from <b id="sendfrom">info@blurb-books.com</b> with Blurb's
+          logo, and every copy carries its own working unsubscribe link.</p>
+
+        <label for="subject">Subject</label>
+        <input id="subject" type="text" maxlength="140" placeholder="Blurb is open">
+
+        <div class="grid2">
+          <div>
+            <label for="preheader">Preview line <span style="font-weight:400">— the grey text after the subject in an inbox</span></label>
+            <input id="preheader" type="text" maxlength="160" placeholder="You asked to hear when the book club was live. It is.">
+          </div>
+          <div>
+            <label for="greeting">Opening line</label>
+            <input id="greeting" type="text" maxlength="60" placeholder="Hello,">
+          </div>
+        </div>
+
+        <label for="body">Message</label>
+        <textarea id="body" class="big" placeholder="A while ago you left your email on a nearly empty page and asked to hear when Blurb was ready. Thank you for waiting. It's ready.
+
+## How it works
+
+You get a shelf. You put books on it and say what you honestly thought — three stars with a reason beats five out of politeness.
+
+[Claim your shelf](https://blurb-books.com/#join)"></textarea>
+        <p class="hint">
+          Blank line between paragraphs. A line starting <b>##</b> is a heading.
+          A line like <b>[Claim your shelf](https://blurb-books.com)</b> becomes the big blue button.
+          Plain text only — don't paste from Word, it brings its own formatting and breaks on phones.
+        </p>
+
+        <div class="row end" style="margin-top:18px">
+          <button class="ghost" id="previewbtn">Show me what it looks like</button>
+          <button id="sendbtn" disabled>Send it</button>
+        </div>
+        <p class="err" id="writeerr" hidden></p>
+      </div>
+
+      <div class="card" id="previewcard" hidden>
+        <h2>Preview</h2>
+        <p class="sub">This is the email itself, built by the same code that will send it.</p>
+        <iframe id="previewframe" title="Email preview" sandbox=""></iframe>
+      </div>
+
+      <div class="card" id="sendcard" hidden>
+        <h2 id="sendhead">Sending</h2>
+        <div class="bar"><i id="sendbar"></i></div>
+        <p class="sub" id="sendstate" style="margin:0"></p>
+        <div class="row end" style="margin-top:14px">
+          <button class="ghost sm" id="resumebtn" hidden>Carry on from here</button>
+          <button class="danger sm" id="cancelbtn" hidden>Stop</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- CLUB ---------- -->
+    <section id="v-club" hidden>
+      <div class="stats" id="clubstats"></div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:baseline">
+          <div>
+            <h2>Everyone who has joined</h2>
+            <p class="sub" style="margin:0">Newest first. <span id="checkedat"></span></p>
+          </div>
+          <button class="ghost sm" id="reloadclub">Check again</button>
+        </div>
+        <div id="clublist" style="margin-top:14px"></div>
+      </div>
+    </section>
+
+    <!-- ---------- SENT ---------- -->
+    <section id="v-sent" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:baseline">
+          <div>
+            <h2>Already sent</h2>
+            <p class="sub" style="margin:0">Every email this console has sent, and who sent it.
+              An email cannot be recalled, so this is worth a look before writing a new one.</p>
+          </div>
+          <button class="ghost sm" id="reloadsent">Check again</button>
+        </div>
+        <div id="sentlist" style="margin-top:14px"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script>
+/* The publishable key and project URL are public — the main site hands
+   them to every visitor. They are loaded from the file the site already
+   keeps them in rather than copied, so the two can never drift apart.
+   Two paths are tried because the site may yet move out of /preview. */
+(function () {
+  var paths = ["/preview/supabase-config.js", "/supabase-config.js"];
+  function done() {
+    /* The console's own script is further down the page and may not have
+       run yet. Whichever of the two finishes last starts the console. */
+    window.__CFG_DONE = true;
+    if (window.__onConfig) window.__onConfig();
+  }
+  (function next(i) {
+    if (i >= paths.length) { window.__CFG_FAILED = true; return done(); }
+    var s = document.createElement("script");
+    s.src = paths[i];
+    s.onload = done;
+    s.onerror = function () { next(i + 1); };
+    document.head.appendChild(s);
+  })(0);
+})();
+</script>
+
+<script>
+/* =====================================================================
+   The console.
+
+   Written as one plain script with no build step, like the rest of the
+   site. Three things are worth knowing before reading it:
+
+   1. Nothing here decides anything. The server decides who is an admin,
+      who may be emailed, and what the email looks like. This file asks
+      and draws the answer. A check in a browser is a courtesy to the
+      person using it, never a protection.
+
+   2. Every fetch carries the Supabase access token. It is read fresh
+      each time rather than kept in a variable, because tokens expire
+      and supabase-js refreshes them quietly.
+
+   3. A send is a loop of small requests, not one big one. See
+      netlify/functions/admin-send.mjs for why.
+   ===================================================================== */
+
+var SB = null;
+var ME = null;
+var CLUB = null;
+var SEND = null;        /* the send in flight, if any */
+
+function $(id) { return document.getElementById(id); }
+function show(node, yes) { node.hidden = !yes; }
+function esc(v) {
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+function when(value) {
+  if (!value) return "";
+  var d = new Date(value);
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/* ---------- talking to the functions ---------- */
+
+async function token() {
+  var r = await SB.auth.getSession();
+  return (r.data.session && r.data.session.access_token) || "";
+}
+
+async function call(name, options) {
+  options = options || {};
+  var t = await token();
+  var res = await fetch("/.netlify/functions/" + name + (options.query || ""), {
+    method: options.body ? "POST" : "GET",
+    headers: Object.assign(
+      { authorization: "Bearer " + t },
+      options.body ? { "content-type": "application/json" } : {}),
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  var text = await res.text();
+  var data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch (e) {
+    /* A function that crashed returns Netlify's HTML error page, which
+       is not JSON and not worth showing to anybody. */
+    throw new Error("The server gave an answer this page could not read (HTTP " + res.status + ").");
+  }
+  if (!res.ok) {
+    var err = new Error(data.error || ("HTTP " + res.status));
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------- getting in ---------- */
+
+async function start() {
+  if (window.__CFG_FAILED || !window.BLURB_SUPABASE || !window.supabase) {
+    document.body.innerHTML =
+      '<div class="gate"><div class="card"><h2>The console cannot reach the club</h2>' +
+      '<p class="sub">The database settings did not load. If this is a fresh deploy, ' +
+      'give it a minute and reload.</p></div></div>';
+    return;
+  }
+  var cfg = window.BLURB_SUPABASE;
+  SB = window.supabase.createClient(cfg.url, cfg.anonKey);
+
+  /* The session lives in this origin's storage, which is the same
+     origin as the club itself — so somebody already signed in to
+     blurb-books.com is already signed in here. */
+  SB.auth.onAuthStateChange(function () { route(); });
+  route();
+}
+
+async function route() {
+  var session = (await SB.auth.getSession()).data.session;
+  if (!session) { show($("gate"), true); show($("app"), false); return; }
+
+  try {
+    ME = await call("admin-session");
+  } catch (err) {
+    show($("app"), false);
+    show($("gate"), true);
+    $("gerr").textContent = err.status === 403
+      ? "That account is signed in, but it is not on the club's admin list."
+      : err.message;
+    show($("gerr"), true);
+    return;
+  }
+
+  show($("gate"), false);
+  show($("app"), true);
+  $("whoami").textContent = ME.email;
+  $("sendfrom").textContent = ME.sender.email;
+  drawNotices();
+  loadClub();
+  loadSent();
+}
+
+$("signin").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  show($("gerr"), false);
+  $("gbtn").disabled = true;
+  $("gbtn").textContent = "Signing in…";
+  var r = await SB.auth.signInWithPassword({
+    email: $("gmail").value.trim(), password: $("gpass").value,
+  });
+  $("gbtn").disabled = false;
+  $("gbtn").textContent = "Sign in";
+  $("gpass").value = "";
+  if (r.error) { $("gerr").textContent = r.error.message; show($("gerr"), true); return; }
+  route();
+});
+
+$("signout").addEventListener("click", async function () {
+  await SB.auth.signOut();
+  ME = null; CLUB = null;
+  location.reload();
+});
+
+/* ---------- anything worth saying before a send ---------- */
+
+function drawNotices() {
+  var out = "";
+  var missing = (ME && ME.missing) || [];
+  if (missing.length) {
+    out += note(true, "The console is not finished being set up",
+      "Still missing from Netlify's environment variables: <b>" + esc(missing.join(", ")) +
+      "</b>. Until they are there, sending will not work. " +
+      "Netlify → Site configuration → Environment variables.");
+  }
+  if (CLUB && CLUB.blocklist && !CLUB.blocklist.complete) {
+    out += note(true, "Brevo's unsubscribe list could not be fully read",
+      "Unsubscribing happens inside the email, and Blurb's own database never hears about " +
+      "it — so this list is the only record of who has asked us to stop. " +
+      esc(CLUB.blocklist.reason || "") +
+      ". Somebody who has already unsubscribed could be emailed again. " +
+      "Worth fixing before a big send.");
+  }
+  if (CLUB && CLUB.counts && CLUB.counts.testAddresses) {
+    out += note(false, plural(CLUB.counts.testAddresses, "test account") + " in the club",
+      "Addresses at example.com are never emailed — a send that bounces hurts the " +
+      "domain's reputation — but they are still counted as members below.");
+  }
+  $("notices").innerHTML = out;
+}
+
+function note(bad, head, body) {
+  return '<div class="card note' + (bad ? " bad" : "") + '"><h2>' + esc(head) +
+         '</h2><p class="sub" style="margin:0">' + body + "</p></div>";
+}
+
+/* ---------- tabs ---------- */
+
+Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
+  tab.addEventListener("click", function () {
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
+      t.setAttribute("aria-selected", String(t === tab));
+    });
+    ["write", "club", "sent"].forEach(function (v) {
+      show($("v-" + v), v === tab.dataset.view);
+    });
+  });
+});
+
+/* ---------- the club ---------- */
+
+async function loadClub() {
+  $("clublist").innerHTML = '<p class="empty"><span class="spin"></span>Reading the club…</p>';
+  $("audmembers").textContent = "counting…";
+  try {
+    CLUB = await call("admin-audience");
+  } catch (err) {
+    $("clublist").innerHTML = '<p class="empty">' + esc(err.message) + "</p>";
+    $("audmembers").textContent = "could not be counted";
+    return;
+  }
+
+  var c = CLUB.counts;
+  $("audmembers").innerHTML = c.mayEmail
+    ? "<b>" + plural(c.mayEmail, "member") + "</b> ticked the box for book recommendations" +
+      (c.notOptedIn ? ". " + c.notOptedIn + " joined without ticking it, and are left out." : ".")
+    : "Nobody has ticked the box yet, so there is no one to write to.";
+
+  $("checkedat").textContent = CLUB.checkedAt
+    ? "Checked just now." : "";
+
+  $("clubstats").innerHTML =
+    stat(c.members, "Members", plural(c.members - c.testAddresses, "real account")) +
+    stat(c.mayEmail, "May be emailed", "ticked the box, not unsubscribed") +
+    stat(c.notOptedIn, "Didn't tick the box", "joined, no email") +
+    stat(c.unsubscribed, "Unsubscribed", "never emailed again");
+
+  drawNotices();
+  updateSendButton();
+
+  if (!CLUB.members.length) {
+    $("clublist").innerHTML = '<p class="empty">Nobody has joined yet.</p>';
+    return;
+  }
+
+  var rows = CLUB.members.map(function (m) {
+    var chip = m.unsubscribed ? '<span class="chip no">unsubscribed</span>'
+             : m.testAddress ? '<span class="chip off">test account</span>'
+             : m.mayEmail    ? '<span class="chip yes">may email</span>'
+             :                 '<span class="chip off">no consent</span>';
+    return "<tr><td><b>" + esc(m.name || "Reader") + "</b><div class=\"mail\">" +
+      esc(m.email) + "</div></td><td>" +
+      (m.liked.length ? esc(m.liked.join(", "))
+                      : '<span style="color:#9AA2BC">no author named</span>') +
+      "</td><td class=\"num\">" + plural(m.books, "book") + "</td>" +
+      "<td class=\"num\">" + chip + "</td>" +
+      "<td class=\"num\" style=\"color:#9AA2BC;font-size:13px\">" + esc(when(m.joined)) + "</td></tr>";
+  }).join("");
+
+  $("clublist").innerHTML =
+    "<table><thead><tr><th>Member</th><th>Rates highly</th><th class=\"num\">Shelf</th>" +
+    "<th class=\"num\">Email</th><th class=\"num\">Joined</th></tr></thead><tbody>" +
+    rows + "</tbody></table>";
+}
+
+function stat(n, head, sub) {
+  return '<div class="stat"><b>' + n + "</b>" + esc(head) +
+         '<br><span>' + esc(sub) + "</span></div>";
+}
+
+$("reloadclub").addEventListener("click", loadClub);
+
+/* ---------- what has gone out ---------- */
+
+async function loadSent() {
+  $("sentlist").innerHTML = '<p class="empty"><span class="spin"></span>Looking…</p>';
+  var data;
+  try { data = await call("admin-history"); }
+  catch (err) { $("sentlist").innerHTML = '<p class="empty">' + esc(err.message) + "</p>"; return; }
+
+  if (!data.sends.length) {
+    $("sentlist").innerHTML = '<p class="empty">Nothing has been sent from here yet.</p>';
+    return;
+  }
+
+  $("sentlist").innerHTML =
+    "<table><thead><tr><th>Subject</th><th>To</th><th class=\"num\">Reached</th>" +
+    "<th class=\"num\">Sent by</th><th class=\"num\">When</th></tr></thead><tbody>" +
+    data.sends.map(function (s) {
+      /* An unfinished send is one the browser lost: a closed tab, a
+         dropped connection. The record knows who was already reached,
+         so it can be carried on rather than started again. */
+      var state = s.cancelled ? '<span class="chip no">stopped</span>'
+                : !s.finished ? '<span class="chip off">unfinished</span> ' +
+                    '<button class="ghost sm" data-resume="' + esc(s.id) +
+                    '" data-total="' + s.total + '">Carry on</button>'
+                : s.failed    ? '<span class="chip no">' + s.failed + " failed</span>"
+                : "";
+      return "<tr><td><b>" + esc(s.subject) + "</b>" +
+        (s.blocklistComplete ? "" :
+          '<div style="font-size:12.5px;color:#B4541E">the unsubscribe list was ' +
+          "only partly readable for this one</div>") +
+        "</td><td>" + (s.audience === "members" ? "the club" : "a pasted list") +
+        "</td><td class=\"num\">" + s.sent + " of " + s.total + " " + state +
+        "</td><td class=\"num mail\">" + esc(s.by || "") +
+        "</td><td class=\"num\" style=\"color:#9AA2BC;font-size:13px\">" +
+        esc(when(s.at)) + "</td></tr>";
+    }).join("") + "</tbody></table>";
+}
+
+$("reloadsent").addEventListener("click", loadSent);
+
+/* Carrying on an unfinished send from the list. Delegated, because the
+   rows are redrawn every time the list reloads. */
+$("sentlist").addEventListener("click", function (e) {
+  var btn = e.target.closest && e.target.closest("[data-resume]");
+  if (!btn) return;
+  if (SEND) return;
+  document.querySelector('.tab[data-view="write"]').click();
+  resume(btn.getAttribute("data-resume"), Number(btn.getAttribute("data-total")) || 0);
+});
+
+/* ---------- writing ---------- */
+
+function audience() {
+  var picked = document.querySelector('input[name="aud"]:checked');
+  return picked ? picked.value : "members";
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('input[name="aud"]'), function (r) {
+  r.addEventListener("change", function () {
+    show($("custombox"), audience() === "custom");
+    updateSendButton();
+  });
+});
+
+function draft() {
+  return {
+    audience: audience(),
+    subject: $("subject").value,
+    preheader: $("preheader").value,
+    greeting: $("greeting").value,
+    body: $("body").value,
+    addresses: $("addrs").value,
+  };
+}
+
+function updateSendButton() {
+  var d = draft();
+  var ready = d.subject.trim() && d.body.trim();
+  if (d.audience === "custom") ready = ready && d.addresses.trim();
+  else ready = ready && CLUB && CLUB.counts && CLUB.counts.mayEmail > 0;
+  /* While a send is running, or stopped part-way and waiting to be
+     carried on, Send is the wrong button and stays shut. */
+  $("sendbtn").disabled = !ready || !!SEND || !!STOPPED;
+}
+
+["subject", "body", "addrs"].forEach(function (id) {
+  $(id).addEventListener("input", updateSendButton);
+});
+
+$("previewbtn").addEventListener("click", async function () {
+  show($("writeerr"), false);
+  $("previewbtn").disabled = true;
+  try {
+    var r = await call("admin-send", { body: Object.assign({ action: "preview" }, draft()) });
+    show($("previewcard"), true);
+    /* srcdoc in a sandboxed frame: the preview cannot run anything, and
+       the links in it are not clickable. It is a picture of an email. */
+    $("previewframe").srcdoc = r.html;
+    $("previewcard").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (r.problems && r.problems.length) {
+      $("writeerr").innerHTML = r.problems.map(esc).join("<br>");
+      show($("writeerr"), true);
+    }
+  } catch (err) {
+    $("writeerr").textContent = err.message;
+    show($("writeerr"), true);
+  }
+  $("previewbtn").disabled = false;
+});
+
+/* ---------- sending ---------- */
+
+$("sendbtn").addEventListener("click", async function () {
+  var d = draft();
+
+  /* The one confirmation in the whole console, because this is the one
+     action that cannot be taken back. It states the count and the
+     subject, which are the two things people get wrong. */
+  var who = d.audience === "members"
+    ? plural((CLUB && CLUB.counts.mayEmail) || 0, "member") + " of the club"
+    : "the addresses you pasted in";
+  if (!confirm("Send “" + d.subject.trim() + "” to " + who + "?\n\n" +
+               "This cannot be undone. An email is gone the moment it leaves.")) return;
+
+  show($("writeerr"), false);
+  $("sendbtn").disabled = true;
+  show($("sendcard"), true);
+  $("sendcard").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("sendhead").textContent = "Working out who it goes to";
+  $("sendstate").textContent = "";
+  $("sendbar").style.width = "0%";
+
+  try {
+    SEND = await call("admin-send", { body: Object.assign({ action: "start" }, d) });
+  } catch (err) {
+    SEND = null;
+    /* The server refuses a subject it has already sent recently, rather
+       than quietly sending it twice. Only a person can say which this
+       is, so ask, and send the answer back with the second attempt. */
+    if (err.status === 409 && err.data && err.data.duplicate &&
+        confirm(err.message + "\n\nSend it again anyway?")) {
+      try {
+        SEND = await call("admin-send", {
+          body: Object.assign({ action: "start", confirmDuplicate: true }, d),
+        });
+      } catch (second) {
+        $("sendhead").textContent = "Nothing was sent";
+        $("sendstate").textContent = second.message;
+        updateSendButton();
+        return;
+      }
+    } else {
+      $("sendhead").textContent = "Nothing was sent";
+      $("sendstate").textContent = err.message;
+      updateSendButton();
+      return;
+    }
+  }
+
+  var left = (SEND.skipped || []).length;
+  $("sendhead").textContent = "Sending to " + plural(SEND.total, "person");
+  $("sendstate").textContent = left ? left + " left out (already unsubscribed, a test " +
+    "address, or never ticked the box)." : "";
+  show($("cancelbtn"), true);
+  await run();
+});
+
+/* Picks up a send where it stopped. The server keeps the recipient list
+   and the list of who has already been reached, so carrying on cannot
+   email anybody a second time — which is exactly why "press Send again"
+   is NOT the way to recover. Pressing Send again would start a new send
+   with a fresh list and mail everyone all over. */
+async function resume(id, total) {
+  SEND = { id: id, total: total };
+  show($("sendcard"), true);
+  show($("resumebtn"), false);
+  show($("cancelbtn"), true);
+  $("sendbtn").disabled = true;
+  $("sendhead").textContent = "Carrying on";
+  $("sendcard").scrollIntoView({ behavior: "smooth", block: "start" });
+  await run();
+}
+
+$("resumebtn").addEventListener("click", function () {
+  if (STOPPED) resume(STOPPED.id, STOPPED.total);
+});
+
+var STOPPED = null;      /* a send that stopped part-way, ready to carry on */
+
+async function run() {
+  var id = SEND.id;
+  while (SEND && SEND.id === id) {
+    var r;
+    try {
+      r = await call("admin-send", { body: { action: "chunk", id: id } });
+    } catch (err) {
+      /* Keep the id. The only safe way back in is to carry on with the
+         same send, never to start a new one. */
+      STOPPED = { id: id, total: SEND.total };
+      SEND = null;
+      $("sendhead").textContent = "Stopped part-way";
+      $("sendstate").textContent = err.message +
+        " Everyone already reached has been emailed, and nobody will be emailed twice.";
+      show($("cancelbtn"), false);
+      show($("resumebtn"), true);
+      $("sendbtn").disabled = true;
+      loadSent();
+      return;
+    }
+
+    var pct = Math.round(((r.sent + r.failed) / Math.max(r.total, 1)) * 100);
+    $("sendbar").style.width = pct + "%";
+    $("sendstate").textContent = r.sent + " of " + r.total + " sent" +
+      (r.failed ? ", " + r.failed + " would not go" : "") + ".";
+
+    if (r.done) {
+      $("sendhead").textContent = r.failed
+        ? "Finished, with " + plural(r.failed, "failure")
+        : "Sent";
+      show($("cancelbtn"), false);
+      show($("resumebtn"), false);
+      SEND = null;
+      STOPPED = null;
+      updateSendButton();
+      loadSent();
+      loadClub();
+      return;
+    }
+  }
+}
+
+$("cancelbtn").addEventListener("click", async function () {
+  if (!SEND) return;
+  if (!confirm("Stop this send?\n\nEveryone already reached has been emailed; that " +
+               "cannot be undone. Nobody else will be.")) return;
+  var id = SEND.id;
+  SEND = null;
+  STOPPED = null;
+  try { await call("admin-send", { body: { action: "cancel", id: id } }); } catch (e) {}
+  $("sendhead").textContent = "Stopped";
+  show($("cancelbtn"), false);
+  show($("resumebtn"), false);
+  updateSendButton();
+  loadSent();
+});
+
+/* ---------- go ----------
+   The database settings load in their own script above. Whichever of
+   the two finishes last is the one that starts the console. */
+window.__onConfig = start;
+if (window.__CFG_DONE) start();
+</script>
+</body>
+</html>

@@ -166,3 +166,65 @@ begin
   end if;
 end
 $$;
+
+-- ============================================================
+-- THE SEND LOG
+--
+-- Every email the admin console sends is written down here before it
+-- goes out, and updated as it goes. It exists for three reasons, in
+-- order of importance:
+--
+--  1. Handing the console to somebody else is only safe if there is a
+--     plain record of what they did with it. Each row names the account
+--     that sent it.
+--  2. A send is chunked — a few recipients per request, because a
+--     serverless function has ten seconds and Brevo is not instant. The
+--     "delivered" column is how the next chunk knows where the last one
+--     stopped, which is what stops anyone being emailed twice.
+--  3. An email cannot be recalled. Being able to see at a glance that
+--     this subject line already went out this morning prevents the one
+--     mistake that cannot be undone.
+--
+-- recipients and delivered hold email addresses, so NOBODY may read
+-- this table through the API: row level security is on and there is
+-- deliberately not a single policy on it. Only the secret key, which
+-- bypasses policies and never leaves Netlify's servers, can touch it.
+-- Not members, not admins in the browser, not anonymous visitors.
+-- ============================================================
+
+create table if not exists public.sends (
+  id             uuid primary key default gen_random_uuid(),
+  created_at     timestamptz not null default now(),
+
+  -- who sent it. Kept as both the id and the address it had at the
+  -- time: an account can be deleted, and the record should outlive it.
+  sent_by        uuid references auth.users (id) on delete set null,
+  sent_by_email  text,
+
+  subject        text not null,
+  audience       text not null,          -- 'members' | 'custom'
+
+  -- the exact HTML that went out, with {{UNSUB_URL}} where each
+  -- recipient's own unsubscribe link is stamped in at send time
+  html           text not null,
+
+  recipients     jsonb not null default '[]'::jsonb,   -- [{email,name}]
+  delivered      jsonb not null default '[]'::jsonb,   -- [{email,ok,at,error}]
+
+  -- whether Brevo's suppression lists were fully readable when this
+  -- went out. If they were not, somebody who had already unsubscribed
+  -- may be in the list above, and a later reader deserves to know.
+  blocklist_complete boolean,
+  blocklist_reason   text,
+
+  finished_at    timestamptz,
+  cancelled_at   timestamptz
+);
+
+create index if not exists sends_recent on public.sends (created_at desc);
+
+alter table public.sends enable row level security;
+-- No policies. This is intentional and is the whole protection: with
+-- RLS enabled and no policy granting anything, every request that
+-- arrives with the publishable key — which is every request from a
+-- browser — is refused.
