@@ -17,6 +17,12 @@
 #   SUPABASE_SECRET_KEY   sb_secret_...     (Supabase → API keys)
 #   BREVO_API_KEY         xkeysib-...       (Brevo → SMTP & API)
 #   UNSUB_SECRET          any long random string, see netlify/lib/club.mjs
+#   SENDING               on      <- ONLY when ready to launch. While this
+#                                    is absent, nothing can send: see
+#                                    sendingEnabled() in netlify/lib/club.mjs
+#
+# Set all of them for ALL deploy contexts, not production only, or a
+# deploy preview cannot see them.
 #
 # SUPABASE_URL is not secret — it is in preview/supabase-config.js, which
 # the browser downloads — so it is defaulted in code and only needs an

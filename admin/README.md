@@ -54,6 +54,10 @@ In **Netlify → Site configuration → Environment variables**, add:
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API keys → `sb_secret_…` | Reading members' addresses. They are in `auth.users`, which nothing else can read. |
 | `BREVO_API_KEY` | Brevo → SMTP & API → API keys | Sending, and reading who has unsubscribed. **It needs Contacts access**, not just transactional — Brevo keeps two separate unsubscribe lists and a transactional-only key can read just one of them. |
 | `UNSUB_SECRET` | Make one up: 40-odd random characters | Signing each unsubscribe link, so one cannot be edited into somebody else's. |
+| `SENDING` | `on`, when you are ready to launch | **Leave it unset until then.** See below. |
+
+Set them for **all deploy contexts**, not production only — otherwise a
+deploy preview cannot see them and the console will not open there.
 
 These live on Netlify's servers and are only ever read by the functions
 in `netlify/functions`. They are never sent to a browser. Do not put any
@@ -62,7 +66,25 @@ of them in this repository — it is public.
 Changing an environment variable needs a redeploy before it takes
 effect: **Deploys → Trigger deploy → Clear cache and deploy site**.
 
-### 3. Who may use it
+### 3. The lock
+
+**Sending is off until somebody deliberately turns it on.** With
+`SENDING` unset — which is how it arrives — you can sign in, read the
+club, write an email and preview it, and nothing can leave the
+building. The Send button says "Sending is off", and so does the
+server: the two requests that could put an email in front of a real
+person are refused in `admin-send.mjs` before they do anything.
+
+That is on purpose, and the reason is that the two mistakes are not the
+same size. Forgetting to switch sending on costs a confused minute.
+Forgetting to switch it off costs an email that has already arrived and
+cannot be taken back.
+
+**To launch:** set `SENDING=on` and redeploy. **To stop everything in a
+hurry:** delete it, or set it to anything else, and redeploy. It takes
+one variable either way, and no code change.
+
+### 4. Who may use it
 
 Being signed in to Blurb is not enough. An account has to be on the
 club's admin list. In the Supabase SQL editor:

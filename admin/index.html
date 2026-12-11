@@ -73,7 +73,11 @@ a{color:var(--ink)}
 .card .sub{font-size:13.5px;color:var(--muted);margin:0 0 16px}
 .note{border-left:4px solid var(--ink);background:var(--ink-soft)}
 .note.bad{border-left-color:var(--warn);background:var(--warn-bg)}
-.note h2{color:var(--warn)}
+.note.bad h2{color:var(--warn)}
+/* The lock is the normal state before launch, so it reads as a label
+   rather than an alarm: the club's own yellow, not the warning orange. */
+.note.locked{border-left-color:#C9A227;background:#FFFBEA}
+.note.locked h2{color:#7A5E00}
 
 /* ---------- forms ---------- */
 label{display:block;font-size:13px;font-weight:700;color:var(--muted);
@@ -458,6 +462,7 @@ async function route() {
   $("whoami").textContent = ME.email;
   $("sendfrom").textContent = ME.sender.email;
   drawNotices();
+  updateSendButton();   /* the lock has to show even if the club fails to load */
   loadClub();
   loadSent();
 }
@@ -488,11 +493,26 @@ $("signout").addEventListener("click", async function () {
 function drawNotices() {
   var out = "";
   var missing = (ME && ME.missing) || [];
+  var locked = ME && ME.sending === false;
+
+  /* First thing on the page, and deliberately calm rather than alarming:
+     while the lock is on this is the normal state, not a fault. */
+  if (locked) {
+    out += '<div class="card note locked"><h2>● Sending is switched off</h2>' +
+      '<p class="sub" style="margin:0">Look around all you like — read the club, ' +
+      'write an email, press <b>Show me what it looks like</b>. Nothing can leave: the ' +
+      'switch is on the server, so no button here can send by accident.<br>' +
+      'When you are ready to launch, set <b>SENDING=on</b> in Netlify’s environment ' +
+      'variables and redeploy.</p></div>';
+  }
+
   if (missing.length) {
     out += note(true, "The console is not finished being set up",
       "Still missing from Netlify's environment variables: <b>" + esc(missing.join(", ")) +
-      "</b>. Until they are there, sending will not work. " +
-      "Netlify → Site configuration → Environment variables.");
+      "</b>." + (locked
+        ? " None of these stop you looking around; they are needed before sending works."
+        : " Until they are there, sending will not work.") +
+      " Netlify → Site configuration → Environment variables.");
   }
   if (CLUB && CLUB.blocklist && !CLUB.blocklist.complete) {
     out += note(true, "Brevo's unsubscribe list could not be fully read",
@@ -671,9 +691,18 @@ function updateSendButton() {
   var ready = d.subject.trim() && d.body.trim();
   if (d.audience === "custom") ready = ready && d.addresses.trim();
   else ready = ready && CLUB && CLUB.counts && CLUB.counts.mayEmail > 0;
+
+  /* The lock is enforced on the server; this only makes it visible, so
+     the button says what it is rather than failing when pressed. */
+  var locked = ME && ME.sending === false;
+  $("sendbtn").textContent = locked ? "Sending is off" : "Send it";
+  $("sendbtn").title = locked
+    ? "Set SENDING=on in Netlify's environment variables to turn this on."
+    : "";
+
   /* While a send is running, or stopped part-way and waiting to be
      carried on, Send is the wrong button and stays shut. */
-  $("sendbtn").disabled = !ready || !!SEND || !!STOPPED;
+  $("sendbtn").disabled = locked || !ready || !!SEND || !!STOPPED;
 }
 
 ["subject", "body", "addrs"].forEach(function (id) {

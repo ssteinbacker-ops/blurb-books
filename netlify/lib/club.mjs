@@ -36,9 +36,33 @@ export function env() {
   };
 }
 
+/* ---------- the lock ----------
+
+   Sending is OFF unless somebody has deliberately turned it on, and
+   the switch is an environment variable, which means it lives on the
+   server and cannot be flipped from a browser, a request, or a mistake.
+
+   Off by default rather than on, because the two mistakes are not the
+   same size. Forgetting to switch sending on costs a confused minute.
+   Forgetting to switch it off costs an email that has already arrived
+   in somebody's inbox and cannot be taken back. So the console arrives
+   locked, and launching is a deliberate act: set SENDING=on and
+   redeploy.
+
+   Everything else still works while it is off — signing in, the club,
+   writing, previewing. The only thing that cannot happen is an email
+   leaving the building. */
+export function sendingEnabled() {
+  return String(process.env.SENDING || "").trim().toLowerCase() === "on";
+}
+
 /* What is missing, in words a person can act on. Returned to the
    console so it can say so on screen instead of failing obscurely —
-   but it names the variable, never its value. */
+   but it names the variable, never its value.
+
+   Split in two, because while sending is off most of these are not
+   actually stopping anything. SUPABASE_SECRET_KEY is the only one the
+   console cannot open without. */
 export function missingConfig() {
   const e = env();
   const out = [];

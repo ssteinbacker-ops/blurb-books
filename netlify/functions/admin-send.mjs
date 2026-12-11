@@ -29,7 +29,7 @@
 
 import {
   requireAdmin, rest, authUsers, blocklist, json, readJson,
-  sendOne, unsubUrlFor, UNREACHABLE, looksLikeEmail,
+  sendOne, unsubUrlFor, UNREACHABLE, looksLikeEmail, sendingEnabled,
 } from "../lib/club.mjs";
 import { buildEmail, BLURB, sender, FOOTER_REASON } from "../lib/email.mjs";
 
@@ -55,10 +55,23 @@ export default async (request) => {
   const input = await readJson(request);
   const action = String(input.action || "");
 
+  /* Preview and cancel are always allowed: one sends nothing, the other
+     stops something. Everything that could put an email in front of a
+     real person goes through the lock, and the lock is checked HERE
+     rather than in the page, so it holds however the request arrives. */
   if (action === "preview") return preview(input);
-  if (action === "start")   return start(input, gate.user);
-  if (action === "chunk")   return chunk(input, gate.user);
   if (action === "cancel")  return cancel(input);
+
+  if ((action === "start" || action === "chunk") && !sendingEnabled()) {
+    return json({
+      error: "Sending is switched off. Nothing has been sent. To turn it on, set "
+           + "SENDING=on in Netlify's environment variables and redeploy.",
+      locked: true,
+    }, 423);
+  }
+
+  if (action === "start") return start(input, gate.user);
+  if (action === "chunk") return chunk(input, gate.user);
   return json({ error: "unknown action" }, 400);
 };
 
