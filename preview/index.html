@@ -761,6 +761,61 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 </main>
 
 
+<!-- ========== SOMEBODY ELSE'S SHELF ==========
+     A page of its own rather than a mode of #me, and the reason is
+     what is NOT on it: no email address, no sign-out, no change-your-
+     name. Those live on #me and cannot leak onto a stranger's view of
+     you, because the markup they live in is not here.
+
+     The address is the username, not the member's id: /#u/mila reads
+     like a person, and a uuid in a shared link reads like a mistake.
+     That is also why a member with no username yet has no page -- they
+     have nothing to be addressed by, and the site asks them for one. -->
+<main id="p-user" class="page" data-page="user" hidden>
+  <div class="wrap stack" style="gap:30px">
+
+    <p class="muted" id="uloading">Looking for that shelf&hellip;</p>
+
+    <div id="umissing" class="card minw stack" hidden>
+      <p id="umissingtext">No member goes by that name.</p>
+      <div><a class="btn" href="#reviews">Back to the reviews</a></div>
+    </div>
+
+    <div id="ubody" class="stack" style="gap:26px" hidden>
+      <section class="card minw stack" style="gap:16px">
+        <div class="whoami">
+          <span class="avatar" id="uav" aria-hidden="true"></span>
+          <div class="stack" style="gap:3px">
+            <strong id="uname" style="font-size:1.25rem"></strong>
+            <div class="byline"><span class="muted" id="ujoined"></span></div>
+            <div class="byline"><span class="muted" id="ustats"></span></div>
+          </div>
+        </div>
+        <div class="row" id="urow"></div>
+      </section>
+
+      <section class="stack" style="gap:16px">
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">On their shelf</h2>
+          <span class="muted" id="ucount"></span>
+        </div>
+        <div id="uitems" class="stack" style="gap:16px"></div>
+        <p class="muted" id="uempty" hidden>Nothing on it yet.</p>
+      </section>
+
+      <section class="stack" style="gap:16px" id="ufolwrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Who they follow</h2>
+          <span class="muted" id="ufolcount"></span>
+        </div>
+        <ul id="ufollowing" class="shelf"></ul>
+      </section>
+    </div>
+
+  </div>
+</main>
+
+
 <main id="p-me" class="page" data-page="me" hidden>
   <div class="wrap stack" style="gap:30px">
 
@@ -861,7 +916,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
      The FAQ has been taken off the site, so #faq no longer points at
      anything. It stays in ALIAS rather than 404-ing, because the
      address was linked to while it existed. */
-  var PAGES=["home","blurb","reviews","recs","join","me"];
+  var PAGES=["home","blurb","reviews","recs","join","me","user"];
   var ALIAS={reads:"recs", faq:"home"};   /* addresses that outlived their page */
   var ONHOME={};                          /* hash -> id of a section inside home */
 
@@ -876,9 +931,22 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       else a.removeAttribute("aria-current");
     });
   }
+  /* The one address with something after it. Everything else is a flat
+     name, so rather than a router this is a single prefix test. */
   function route(smooth){
     var h=(location.hash||"#home").replace(/^#/,"");
-    var section=ONHOME[h];                       /* "faqs", or undefined */
+
+    if(h.indexOf("u/")===0){
+      /* Showing the page is this function's whole job. Filling it needs
+         the shelves, which live in the other half of this file and are
+         not in scope here -- that half listens for the same hashchange
+         and paints. */
+      show("user","user");
+      window.scrollTo(0,0);
+      return;
+    }
+
+    var section=ONHOME[h];
     var name=section?"home":(ALIAS[h]||h);
     show(name, section?h:name);
     var el=section && document.getElementById(section);
@@ -1170,7 +1238,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
       var nm = document.createElement("span");
       nm.className = "t";
-      nm.textContent = (row && row.b.name) || "A reader";
+      nm.appendChild(memberLink(row && row.b, row ? signature(row.b) : "A reader"));
       li.appendChild(nm);
 
       var n = row ? (row.b.items || []).length : 0;
@@ -1204,7 +1272,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     rows.forEach(function(r){
       if(following[r.id] !== true) return;
       (r.b.items || []).forEach(function(it){
-        if(it && typeof it === "object") mix.push({ name:signature(r.b), it:it });
+        if(it && typeof it === "object") mix.push({ b:r.b, name:signature(r.b), it:it });
       });
     });
     mix.sort(function(a,b){ return (b.it.at||0) - (a.it.at||0); });
@@ -1245,7 +1313,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       var nm = document.createElement("span");
       nm.style.fontWeight = "800";
       nm.style.color = "var(--ink-deep)";
-      nm.textContent = "\u2014 " + r.name;
+      nm.appendChild(document.createTextNode("\u2014 "));
+      nm.appendChild(memberLink(r.b, r.name));
       by.appendChild(nm);
       if(r.it.at){
         var when = document.createElement("span");
@@ -1258,6 +1327,213 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       box.appendChild(card);
     });
   }
+
+  /* ================= SOMEBODY ELSE'S SHELF =================
+     Everything here is already public: the shelves table is readable by
+     everyone, and so is the follows table. This page does not reveal
+     anything new, it just puts what is already readable at an address.
+
+     What it deliberately does not carry is the email address. That sits
+     in auth.users, which nothing on this page can read, and in #me,
+     which is a different page. There is no branch here that could show
+     it by mistake, because it is not here to show.
+     ========================================================= */
+  var VIEWING = null;
+
+  function whoFromHash(){
+    var h = (location.hash || "").replace(/^#/, "");
+    if (h.indexOf("u/") !== 0) return null;
+    var raw = h.slice(2);
+    try { raw = decodeURIComponent(raw); } catch(e){}
+    return raw.trim().toLowerCase();
+  }
+
+  function rowForUsername(u){
+    var found = null;
+    rows.forEach(function(r){
+      if (r.b.user && r.b.user.toLowerCase() === u) found = r;
+    });
+    return found;
+  }
+
+  /* A link to a member, or plain text when they have no username yet.
+     Never a link to nowhere: an address that 404s under their own name
+     is worse than no link. */
+  function memberLink(b, text){
+    var label = text || signature(b);
+    if (!b || !b.user) {
+      var span = document.createElement("span");
+      span.textContent = label;
+      return span;
+    }
+    var a = document.createElement("a");
+    a.href = "#u/" + encodeURIComponent(b.user);
+    a.textContent = label;
+    return a;
+  }
+
+  function paintUser(){
+    var body = $("ubody"), missing = $("umissing");
+    if (!body || !missing) return;
+
+    var u = VIEWING;
+    if (!u) return;
+    var loading = $("uloading");
+
+    /* Still loading: say so, rather than "no such member", which would
+       be a wrong answer confidently given. */
+    if (!ready) { body.hidden = true; missing.hidden = true;
+                  if (loading) loading.hidden = false; return; }
+    if (loading) loading.hidden = true;
+
+    var r = rowForUsername(u);
+    if (!r) {
+      body.hidden = true;
+      missing.hidden = false;
+      $("umissingtext").textContent = "No member goes by @" + u + ".";
+      return;
+    }
+    missing.hidden = true;
+    body.hidden = false;
+
+    var items = r.b.items || [];
+    $("uname").textContent = "@" + r.b.user;
+    $("uav").textContent = (r.b.user || "?").charAt(0).toUpperCase();
+
+    var joined = r.b.joined ? new Date(r.b.joined) : null;
+    $("ujoined").textContent = joined
+      ? "Member since " + joined.toLocaleDateString(undefined,
+          { year:"numeric", month:"long", day:"numeric" })
+      : "";
+
+    var fol = followers[r.id] || 0;
+    $("ustats").textContent = fol
+      ? fol + (fol === 1 ? " follower" : " followers")
+      : "No followers yet";
+
+    /* ---------- follow, or the way back to your own shelf ---------- */
+    var row = $("urow");
+    row.textContent = "";
+    if (uid && r.id === uid) {
+      var mineLink = document.createElement("a");
+      mineLink.className = "btn ghost";
+      mineLink.href = "#me";
+      mineLink.textContent = "This is you \u2014 go to your shelf";
+      row.appendChild(mineLink);
+    } else {
+      var fb = followBtn(r.id);
+      if (fb) {
+        /* followBtn draws the small one made for a byline; on a profile
+           it is the main action on the page. */
+        fb.style.cssText = "";
+        fb.className = following[r.id] ? "btn ghost" : "btn";
+        row.appendChild(fb);
+      } else if (!uid) {
+        var join = document.createElement("a");
+        join.className = "btn ghost";
+        join.href = "#join";
+        join.textContent = "Sign in to follow";
+        row.appendChild(join);
+      }
+    }
+
+    /* ---------- their shelf ---------- */
+    $("ucount").textContent = items.length
+      ? items.length + (items.length === 1 ? " review" : " reviews")
+      : "";
+    $("uempty").hidden = items.length > 0;
+
+    var list = $("uitems");
+    list.textContent = "";
+    items.forEach(function(it){
+      if (!it || typeof it !== "object") return;
+      var card = document.createElement("article");
+      card.className = "card minw stack";
+      card.style.gap = "10px";
+
+      var rt = null;
+      if (it.s) {
+        rt = document.createElement("span");
+        rt.className = "rating";
+        rt.textContent = starText(it.s);
+        rt.setAttribute("aria-label", (parseInt(it.s,10)||0) + " out of 5");
+      }
+      var h = document.createElement("h3");
+      h.className = "h3";
+      h.textContent = (it.t || "Untitled") + (it.a ? " \u2014 " + it.a : "");
+      card.appendChild(bookRow(it, [rt, h]));
+
+      if (it.b) {
+        var para = document.createElement("p");
+        para.style.margin = "0";
+        para.textContent = it.b;
+        card.appendChild(para);
+      }
+      if (it.at) {
+        var when = document.createElement("div");
+        when.className = "byline";
+        var w = document.createElement("span");
+        w.className = "muted";
+        w.textContent = new Date(it.at).toLocaleDateString(undefined,
+          { year:"numeric", month:"short", day:"numeric" });
+        when.appendChild(w);
+        card.appendChild(when);
+      }
+      list.appendChild(card);
+    });
+
+    /* ---------- who they follow ----------
+       Read from the same follows table everyone can read. Only the
+       people they follow who have a username are linked; the rest are
+       named, because a shelf without a username has no address. */
+    paintTheirFollows(r.id);
+  }
+
+  /* paintUser runs more than once for one page -- when the shelves
+     land, when the follows land, when realtime brings a change. Each
+     run starts this request, and clearing the list before the request
+     does not stop an earlier answer appending to it afterwards, which
+     is how the same reader appeared twice. Only the newest request may
+     paint, and it clears the list itself, at the moment it does. */
+  var folSeq = 0;
+
+  function paintTheirFollows(id){
+    var wrap = $("ufolwrap"), ul = $("ufollowing"), count = $("ufolcount");
+    if (!wrap || !ul) return;
+
+    var mine = ++folSeq;
+    var asked = VIEWING;
+
+    SB.from("follows").select("followee_id").eq("follower_id", id).then(function(res){
+      if (mine !== folSeq || asked !== VIEWING) return;   /* a newer one won */
+      ul.textContent = "";
+      if (res.error || !res.data || !res.data.length) { wrap.hidden = true; return; }
+      var ids = res.data.map(function(x){ return x.followee_id; });
+      wrap.hidden = false;
+      count.textContent = ids.length + (ids.length === 1 ? " reader" : " readers");
+      ids.forEach(function(fid){
+        var row = null;
+        rows.forEach(function(x){ if (x.id === fid) row = x; });
+        var li = document.createElement("li");
+        var nm = document.createElement("span");
+        nm.className = "t";
+        nm.appendChild(memberLink(row && row.b, row ? signature(row.b) : "A reader"));
+        li.appendChild(nm);
+        var n = row ? (row.b.items || []).length : 0;
+        var m = document.createElement("span");
+        m.className = "m";
+        m.textContent = n === 1 ? "1 review" : n + " reviews";
+        li.appendChild(m);
+        ul.appendChild(li);
+      });
+    }, function(){});
+  }
+
+  window.addEventListener("hashchange", function(){
+    VIEWING = whoFromHash();
+    if (VIEWING) paintUser();
+  });
+  VIEWING = whoFromHash();
 
   function paintProfile(){
     var guest = $("meguest"), body = $("mebody");
@@ -1445,7 +1721,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       var nm=document.createElement("span");
       nm.style.fontWeight = "800";
       nm.style.color = "var(--ink-deep)";
-      nm.textContent = "\u2014 " + signature(r.b);
+      nm.appendChild(document.createTextNode("\u2014 "));
+      nm.appendChild(memberLink(r.b));
       by.appendChild(nm);
 
       /* A teaser is a picture of a review, not a working one: the follow
@@ -1827,7 +2104,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       paintShelf();
       render();
       paintRecs();
-      loadFollows().then(function(){ paintShelf(); render(); });
+      if (VIEWING) paintUser();
+      loadFollows().then(function(){ paintShelf(); render(); if (VIEWING) paintUser(); });
     }, function(err){
       loading = false; ready = true;
       revNote.textContent = failMsg(err);
@@ -1867,7 +2145,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       .on("postgres_changes", { event:"*", schema:"public", table:"shelves" },
           function(){ refresh(); })
       .on("postgres_changes", { event:"*", schema:"public", table:"follows" },
-          function(){ loadFollows().then(function(){ render(); paintProfile(); }); })
+          function(){ loadFollows().then(function(){ render(); paintProfile(); if (VIEWING) paintUser(); }); })
       .on("postgres_changes", { event:"*", schema:"public", table:"recommendations" },
           function(){ loadRecs(); })
       .subscribe();
