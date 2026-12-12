@@ -18,6 +18,6 @@ export default async (request) => {
        the server that decides and the server that enforces it. */
     sending: sendingEnabled(),
     sender: { name: BLURB.senderName, email: BLURB.senderEmail },
-    address: BLURB.address,
+    origin: BLURB.origin,
   });
 };

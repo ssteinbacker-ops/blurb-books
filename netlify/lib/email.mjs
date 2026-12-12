@@ -57,9 +57,18 @@ export const BLURB = {
   senderEmail: "info@blurb-books.com",
   replyTo:     "info@blurb-books.com",
 
-  /* Required in the footer of every marketing email in the EU, and the
-     reason send() refuses while it is empty. */
-  address: "22 Rohan Flats, St George's Park, St Julian's, Malta",
+  /* Where Blurb is, not where anybody lives. A free, opt-in club that
+     sells nothing is not sending commercial communications, so the
+     postal-address rules written for marketing email do not reach it.
+     What does have to be true is that the reader can tell who is
+     writing and reach them: that is senderName, replyTo, the consent
+     line in FOOTER_REASON, and the unsubscribe link.
+
+     This becomes a real street address the day Blurb promotes or sells
+     anything -- a paid tier, an affiliate bookshop link, a word about
+     the bookshop -- because that is the day these emails become
+     commercial communications and the rules do reach it. */
+  origin: "Malta",
 };
 
 export const sender = { email: BLURB.senderEmail, name: BLURB.senderName };
@@ -168,7 +177,7 @@ export function buildEmail({ subject, preheader, body, greeting, footerReason, u
              font-family:${B.font};font-size:12px;line-height:1.6;color:#8A7F75;
              border-top:1px solid ${esc(B.rule)};">
       <div><strong style="color:${esc(B.body)};">${esc(B.name)}</strong></div>
-      <div>${esc(B.address)}</div>
+      <div>${esc(B.origin)} &middot; a free book club, nothing for sale</div>
       <div style="padding-top:9px;">
         ${esc(footerReason)}
         <a href="${esc(unsubUrl)}" style="color:#8A7F75;">Unsubscribe</a>

@@ -102,11 +102,18 @@ function problems({ subject, body }) {
   if (!subject) out.push("The subject line is empty.");
   if (subject.length > 120) out.push("The subject line is very long; most clients cut it off around 60 characters.");
   if (!body.trim()) out.push("There is no message.");
-  /* send_brevo.py has always refused to send with a placeholder
-     address, and so does this. A postal address in the footer of a
-     marketing email is not optional in the EU. */
-  if (!BLURB.address || /somewhere/i.test(BLURB.address)) {
-    out.push("Blurb has no postal address in netlify/lib/email.mjs, and an EU marketing email needs one.");
+  /* What the footer has to carry is not a street address -- Blurb sells
+     nothing, so it is not sending commercial communications -- but the
+     reader's ability to tell who wrote and to answer or leave. These
+     three are that, and send() refuses without them.
+
+     If Blurb ever charges, promotes, or carries an affiliate link, a
+     real postal address belongs here too: see BLURB.origin in
+     netlify/lib/email.mjs. */
+  if (!BLURB.senderName) out.push("Blurb has no sender name in netlify/lib/email.mjs; the reader must be able to tell who wrote.");
+  if (!BLURB.replyTo)    out.push("Blurb has no reply-to address in netlify/lib/email.mjs; the reader must be able to answer.");
+  if (!BLURB.origin || /somewhere/i.test(BLURB.origin)) {
+    out.push("Blurb has no location in netlify/lib/email.mjs (BLURB.origin).");
   }
   return out;
 }
