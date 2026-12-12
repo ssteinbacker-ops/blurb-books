@@ -803,6 +803,14 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         <p class="muted" id="uempty" hidden>Nothing on it yet.</p>
       </section>
 
+      <section class="stack" style="gap:16px" id="urecwrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Books they recommend</h2>
+          <span class="muted" id="ureccount"></span>
+        </div>
+        <ul id="urecs" class="shelf"></ul>
+      </section>
+
       <section class="stack" style="gap:16px" id="ufolwrap" hidden>
         <div class="row" style="justify-content:space-between">
           <h2 class="h2" style="font-size:1.6rem">Who they follow</h2>
@@ -878,6 +886,21 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         <div id="pitems" class="stack" style="gap:16px"></div>
         <p class="muted" id="pempty" hidden>
           Nothing on it yet. <a href="#blurb">Beyond the Blurb</a> is where you add the first one.
+        </p>
+      </section>
+
+      <!-- Kept apart from the shelf above, because they are not the same
+           thing: a review is what you thought, a recommendation is a
+           push. Listed rather than carded, so the difference is visible
+           before anybody reads a word. -->
+      <section class="stack" style="gap:16px">
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Books you recommend</h2>
+          <span class="muted" id="preccount"></span>
+        </div>
+        <ul id="precs" class="shelf"></ul>
+        <p class="muted" id="precempty" hidden>
+          None yet. <a href="#recs">Our Recs</a> is where you push one.
         </p>
       </section>
     </div>
@@ -1482,6 +1505,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       list.appendChild(card);
     });
 
+    paintRecsOf(r.id, "urecs", "ureccount", null, "urecwrap");
+
     /* ---------- who they follow ----------
        Read from the same follows table everyone can read. Only the
        people they follow who have a username are linked; the rest are
@@ -1571,6 +1596,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     $("pempty").hidden = items.length > 0;
 
     paintFollowing();
+    paintRecsOf(uid, "precs", "preccount", "precempty", null);
 
     var list = $("pitems");
     list.textContent = "";
@@ -2247,6 +2273,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       .then(function(res){
         recRows = (res.error || !res.data) ? [] : res.data;
         paintRecs();
+        /* They land after the profile has already drawn once. */
+        if (VIEWING) paintUser(); else paintProfile();
       }, function(){ recRows = []; paintRecs(); });
   }
 
@@ -2334,6 +2362,58 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     }
   }
 
+  /* How many members in all have pushed each book, so a profile can say
+     whether a recommendation is a lone voice or a chorus. Built from the
+     same rows the Our Recs tally uses. */
+  function recCounts(){
+    var by = {};
+    recRows.forEach(function(r){
+      var k = recKey(r.title, r.author);
+      by[k] = by[k] || {};
+      by[k][r.user_id] = true;
+    });
+    var out = {};
+    Object.keys(by).forEach(function(k){ out[k] = Object.keys(by[k]).length; });
+    return out;
+  }
+
+  /* One list, both profiles. Read only on purpose: taking a
+     recommendation back happens on Our Recs, where it was made, and two
+     copies of a destructive control are two chances to drift apart. */
+  function paintRecsOf(who, ulId, countId, emptyId, wrapId){
+    var ul = $(ulId);
+    if (!ul) return;
+    var count = countId && $(countId), empty = emptyId && $(emptyId), wrap = wrapId && $(wrapId);
+
+    var mineRows = recRows.filter(function(r){ return r.user_id === who; });
+    var counts = recCounts();
+
+    if (wrap) wrap.hidden = !mineRows.length;
+    if (empty) empty.hidden = mineRows.length > 0;
+    if (count) count.textContent = mineRows.length
+      ? mineRows.length + (mineRows.length === 1 ? " book" : " books") : "";
+
+    ul.textContent = "";
+    mineRows.forEach(function(r){
+      var li = document.createElement("li");
+
+      var t = document.createElement("span");
+      t.className = "t";
+      t.textContent = r.title + (r.author ? " \u2014 " + r.author : "");
+      li.appendChild(t);
+
+      var others = (counts[recKey(r.title, r.author)] || 1) - 1;
+      if (others > 0) {
+        var m = document.createElement("span");
+        m.className = "m";
+        m.textContent = others === 1 ? "1 other recommends it"
+                                     : others + " others recommend it";
+        li.appendChild(m);
+      }
+      ul.appendChild(li);
+    });
+  }
+
   function unrecommend(id){
     if(!SB || recBusy) return;
     recBusy = true;
@@ -2369,7 +2449,10 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     /* The jacket is looked up once, here, and stored with the row --
        the same bargain the shelf makes. */
     findBooks(t, a).then(function(list){
-      var cover = (list && list.length && list[0].cover_i) ? String(list[0].cover_i) : null;
+      /* findBooks returns its own shape -- {c,t,a} -- not Open Library's.
+         Reading .cover_i here saved every recommendation without a
+         jacket, silently, because undefined is a perfectly good null. */
+      var cover = (list && list.length && list[0].c) ? String(list[0].c) : null;
       return SB.from("recommendations")
         .insert({ user_id:uid, title:t.slice(0,120), author:(a ? a.slice(0,80) : null), cover_id:cover });
     }).then(function(res){
