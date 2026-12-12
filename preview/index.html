@@ -434,7 +434,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     </section>
 
     <section class="stack">
-      <h2 class="h2">How it Works</h2>
+      <h2 class="h2">How It Works</h2>
       <ol class="steps">
         <li><div><p class="h3">Create an account</p><p class="muted">Creating a Blurb account will allow you to leave book reviews and recommend books to others.</p></div></li>
         <li><div><p class="h3">Write down your thoughts</p><p class="muted">Sometimes you just need to write down your thoughts on a book you’ve read. Whether it’s a few short sentences, bullet points, or an in-depth analysis, your thoughts are welcome.</p></div></li>
@@ -462,7 +462,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       <h2 class="h2" style="font-size:1.55rem">Recommend a book</h2>
 
       <p class="muted" id="recguest" hidden>
-        <a href="#join">Join the club</a> or sign in, and you can push a book onto this page.
+        <a href="#join">Join Blurbb</a> or sign back in, and you can recommend your favourite books to others.
       </p>
 
       <form id="recform" class="recform" novalidate hidden>
@@ -665,7 +665,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
          buried the shelf you came to write on. -->
     <section class="stack" style="gap:18px">
       <div class="stack" style="gap:6px">
-        <h2 class="subhead">Latest from the club</h2>
+        <h2 class="subhead">Blurb user reviews</h2>
         <p class="muted" id="revcount"></p>
       </div>
       <div id="latest" class="teaserwrap"></div>
@@ -682,7 +682,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   <div class="wrap stack" style="gap:34px">
     <div class="stack" style="gap:10px">
       <h1 class="h1">Reviews</h1>
-      <p class="lede">Every book the club has written up, <span class="mark">newest first</span>. Your own shelf is over in <a href="#blurb">Beyond the Blurb</a>.</p>
+      <p class="lede">Here's where you'll find all user reviews. Warning: <span class="mark">they may contain spoilers</span>.</p>
     </div>
 
     <div class="stack" style="gap:18px">
@@ -1657,7 +1657,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     paintProfile();                 /* same data, the other view of it */
     if(!ready){ showOnly(loadEl); return; }
     if(!db || !uid){
-      guestText.textContent="Your shelf lives behind a sign-in, so it follows you between your laptop and your phone. Join the club or sign in and it appears right here.";
+      guestText.textContent="This is where all your book reviews will appear. You need to be signed in to be able to leave and view reviews.";
       showOnly(guestEl); return;
     }
     if(canWrite===false){
