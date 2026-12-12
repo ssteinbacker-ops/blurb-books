@@ -298,3 +298,108 @@ begin
   end if;
 end
 $$;
+
+
+-- ============================================================
+-- Usernames
+--
+-- Reviews are signed with a username rather than the name on the
+-- account. The two are different things on purpose: the name is what
+-- Blurb calls you in an email, the username is what the whole club
+-- sees under everything you write, and somebody should be able to
+-- change the second without changing the first.
+--
+-- The column is nullable because accounts made before usernames
+-- existed do not have one. The site treats a missing username as
+-- "not chosen yet" and asks for one; it does not invent one, because
+-- a username nobody picked is a username nobody wants.
+--
+-- Uniqueness is on lower(username), so Mila and mila cannot both
+-- exist. The shape check keeps them to the characters that survive
+-- being typed, said out loud and put in a URL.
+-- ============================================================
+alter table public.shelves add column if not exists username text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'shelves_username_shape') then
+    alter table public.shelves add constraint shelves_username_shape
+      check (username is null or username ~ '^[a-z0-9_]{3,20}$');
+  end if;
+end
+$$;
+
+create unique index if not exists shelves_username_unique
+  on public.shelves (lower(username));
+
+
+-- ============================================================
+-- Recommendations
+--
+-- A member says "read this" about a book. Our Recs counts those rows
+-- and shows what the club pushed hardest.
+--
+-- One row per member per book, enforced by the unique index rather
+-- than by the page: without it, somebody reloading a form twice would
+-- count as two people recommending, and the whole page is a count.
+-- Title and author are folded to lower case and trimmed for that
+-- comparison, so "Piranesi" and "piranesi " are the same book.
+--
+-- There is no vote weight and no score. One member, one push.
+-- ============================================================
+create table if not exists public.recommendations (
+  id         uuid        primary key default gen_random_uuid(),
+  user_id    uuid        not null references auth.users (id) on delete cascade,
+  title      text        not null check (char_length(btrim(title)) between 1 and 120),
+  author     text                 check (char_length(author) <= 80),
+  cover_id   text                 check (char_length(cover_id) <= 20),
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists recommendations_one_per_book
+  on public.recommendations
+     (user_id, lower(btrim(title)), lower(btrim(coalesce(author, ''))));
+
+-- the count query groups by the book, so that is what gets the index
+create index if not exists recommendations_book
+  on public.recommendations (lower(btrim(title)), lower(btrim(coalesce(author, ''))));
+
+alter table public.recommendations enable row level security;
+
+do $$
+begin
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='recommendations'
+                   and policyname='recommendations are readable by everyone') then
+    create policy "recommendations are readable by everyone"
+      on public.recommendations for select using (true);
+  end if;
+
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='recommendations'
+                   and policyname='a member recommends only as themselves') then
+    create policy "a member recommends only as themselves"
+      on public.recommendations for insert to authenticated
+      with check (user_id = auth.uid());
+  end if;
+
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='recommendations'
+                   and policyname='a member takes back only their own') then
+    create policy "a member takes back only their own"
+      on public.recommendations for delete to authenticated
+      using (user_id = auth.uid());
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='recommendations'
+  ) then
+    alter publication supabase_realtime add table public.recommendations;
+  end if;
+end
+$$;
